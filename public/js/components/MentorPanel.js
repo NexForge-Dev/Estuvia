@@ -308,7 +308,7 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
   };
 
   const bubble = (role, nodes) => {
-    const el = h('div', { class: `mt-msg ${role}` }, role === 'assistant' ? h('span', { class: 'mt-avatar' }, icon('chat', { size: 14 })) : null, h('div', { class: 'mt-bubble' }, nodes));
+    const el = h('div', { class: `mt-msg ${role}` }, role === 'assistant' ? h('span', { class: 'mt-avatar mt-mark', 'aria-hidden': 'true' }) : null, h('div', { class: 'mt-bubble' }, nodes));
     log.append(el);
     log.scrollTop = log.scrollHeight;
     return el.lastChild;
@@ -419,7 +419,7 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
 
   const root = h('section', { class: `mt ${compact ? 'mt-compact' : 'mt-page'}` },
     h('header', { class: 'mt-head' },
-      h('span', { class: 'mt-logo' }, icon('chat', { size: 20 })),
+      h('span', { class: 'mt-logo mt-mark', 'aria-hidden': 'true' }),
       h('div', { class: 'mt-head-text' }, h('div', { class: 'mt-title' }, title, modeBadge), subtitle),
       convBtn,
       h('button', { class: 'icon-btn', type: 'button', title: 'O que o Mentor sabe', 'aria-label': 'O que o Mentor sabe', onClick: () => ui.act({ tipo: 'abrir-memoria' }) }, icon('user', { size: 17 })),
@@ -486,7 +486,7 @@ export function mountMentorLauncher() {
   const show = Boolean(state.me) && !['/assistente', '/mentor'].includes(currentPath()) && !isFocusPath(currentPath());
   if (!show) { closeDrawer(); return mount(host); }
   if (host.querySelector('.mt-fab')) return;
-  mount(host, h('button', { class: 'mt-fab', type: 'button', 'aria-label': 'Abrir Mentor Estuvia', onClick: () => openDrawer() }, icon('chat', { size: 22 }), h('span', {}, 'Mentor')));
+  mount(host, h('button', { class: 'mt-fab', type: 'button', 'aria-label': 'Abrir EstuvIA, o Mentor de IA da Estuvia', onClick: () => openDrawer() }, h('span', { class: 'mt-fab-mark mt-mark', 'aria-hidden': 'true' }), h('span', {}, 'Estuv', h('b', { class: 'mt-ia' }, 'IA'))));
 }
 
 function openDrawer() {

@@ -269,7 +269,7 @@ const NAV_MORE = [
   { href: '/oportunidades', label: 'Oportunidades', icon: 'globe' },
   { href: '/comunidade', label: 'Comunidade', icon: 'users' },
   { href: '/conquistas', label: 'Conquistas', icon: 'trophy' },
-  { href: '/assistente', label: 'Mentor IA', icon: 'chat' },
+  { href: '/assistente', label: 'EstuvIA', icon: 'estuvia-ai' },
 ];
 // Só aparece para a conta de administrador (ADMIN_EMAIL no .env).
 const NAV_ADMIN = [
@@ -303,7 +303,7 @@ function renderNav() {
     const isActive = (n) => (n.match ? n.match(path) : path.startsWith(n.href));
     const item = (n) => {
       const active = isActive(n);
-      return h('li', {}, h('a', { href: `#${n.href}`, class: active ? 'active' : '', 'aria-current': active ? 'page' : false }, icon(n.icon, { size: 18 }), h('span', {}, n.label)));
+      return h('li', {}, h('a', { href: `#${n.href}`, class: active ? 'active' : '', 'aria-current': active ? 'page' : false }, n.icon === 'estuvia-ai' ? h('span', { class: 'nav-mark mt-mark', 'aria-hidden': 'true' }) : icon(n.icon, { size: 18 }), h('span', {}, n.label)));
     };
     const wasOpen = nav.querySelector('.nav-more')?.open;
     mount(nav, h('div', {},

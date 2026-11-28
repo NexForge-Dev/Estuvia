@@ -142,8 +142,11 @@ html .tabbar { display: none; }
   html .section-head { align-items: center; }
 
   /* Mentor flutuante só com ícone, para não cobrir conteúdo. */
-  html .mt-fab span, html .ai-fab span { display: none; }
+  /* No celular, a EstuvIA fica só com a bolinha (o texto sai; o ícone fica). */
+  html .mt-fab span:not(.mt-mark), html .ai-fab span { display: none; }
   html .mt-fab, html .ai-fab { padding: 12px; }
+  html .mt-fab:has(.mt-mark) { padding: 0; background: transparent; box-shadow: 0 8px 24px rgb(0 0 0 / 45%); border-radius: 50%; }
+  html .mt-fab .mt-fab-mark { width: 42px; height: 42px; }
 
   /* Modais ocupam a largura toda e abrem de baixo. */
   html .modal { padding: 0; place-items: end stretch; }
@@ -169,6 +172,8 @@ html .lp-hero h1 { font-weight: 650; letter-spacing: -.02em; }
 html .mt-fab, html .ai-fab { background: var(--text); color: var(--bg); font-weight: 600; }
 html .mt-fab:hover, html .ai-fab:hover { transform: none; filter: none; opacity: .9; }
 html .mt-logo, html .mt-avatar, html .ai-logo, html .ai-avatar, html .mh-mentor-ic, html .tv-mentor-ic { background: var(--surface-3); color: var(--text); }
+/* Exceção: o ícone EstuvIA (marca da Estuvia numa bolinha) mantém a imagem. */
+html .mt-mark { background: url("/img/estuvia-ai.svg") center/cover no-repeat; }
 html .mt-head { background: var(--surface); }
 
 /* Barras de progresso e destaques: cor única. */

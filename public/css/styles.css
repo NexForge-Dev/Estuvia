@@ -987,3 +987,7 @@ html .panel.panel-fold { padding: 0; }
 .gc-value strong { font-size: 2rem; line-height: 1; color: var(--accent); }
 .gc-value span { color: var(--muted); font-size: .9rem; }
 .gc-error { color: var(--danger); font-size: .9rem; display: flex; gap: 6px; align-items: flex-start; }
+
+/* Ícone EstuvIA (Mentor de IA): o "E" da marca numa bolinha, com a faísca de IA. */
+.mt-mark { display: inline-block; background: url("/img/estuvia-ai.svg") center/cover no-repeat; border-radius: 50%; }
+.nav-mark { display: inline-block; width: 20px; height: 20px; flex: none; }

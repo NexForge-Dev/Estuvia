@@ -181,3 +181,9 @@
 .mt-env { margin: 0; padding: 4px 14px; color: var(--faint); border-bottom: 1px dashed var(--border, var(--surface-3)); }
 .mt-convs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .mt-convs .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+
+/* Ícone EstuvIA: o "E" da marca numa bolinha, com a faísca de IA (public/img/estuvia-ai.svg). */
+.mt-logo.mt-mark, .mt-avatar.mt-mark { box-shadow: 0 0 0 1px var(--border); }
+.mt-fab { padding: 8px 18px 8px 8px; }
+.mt-fab-mark { width: 34px; height: 34px; flex: none; box-shadow: 0 0 0 2px rgb(255 255 255 / 35%); }
+.mt-ia { font-weight: 900; color: #0d9488; }
