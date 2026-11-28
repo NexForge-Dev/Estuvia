@@ -23,6 +23,7 @@ import { SOURCES } from '../content/sources.js';
 import { recordGuard } from '../ai/metrics.js';
 import { planPrefetch, memoryRequest } from '../ai/prefetch.js';
 import { searchKnowledge, focusText } from '../ai/rag/search.js';
+import { normalize } from './knowledge.js';
 import { withModelSlot, QueueTimeout } from '../ai/queue.js';
 import { recordResponse } from '../ai/metrics.js';
 
@@ -62,6 +63,12 @@ function suggestionsFor(user, contexto, grupos) {
   const stage = journeyStage(user, jr ? computeJourney(user, jr) : null);
   return STAGE_SUGGESTIONS[stage].filter(([, g]) => !grupos.includes(g)).slice(0, 3).map(([m]) => ({ tipo: 'mensagem', mensagem: m, rotulo: m }));
 }
+
+// Pedido para a plataforma FAZER algo (agenda, missão, documento, finanças, moradia, Radar). Texto normalizado.
+const ACTION_REQUEST = /\b(coloc\w*|agend\w*|marc\w*|adicion\w*|inclu\w*|cri[ae]\w*|registr\w*|atualiz\w*|mov[ae]\w*|remarc\w*|pass[ae] (o|a|para|pra)\b|mud[ae] (o|a|para|pra)\b|salv[ae]\w*|conclu\w*|termin\w*|ficou pronto|esta pronto|ja (tenho|consegui|fiz|enviei|pedi)|avise-?me|acompanh\w*)\b|\b(calendario|minha agenda|na agenda)\b/;
+
+// Intenções do Modo Guiado que alteram dados (viram proposta ou explicam por que a regra não deixa).
+const WRITE_INTENTS = new Set(['agendar', 'mover-evento', 'replanejar', 'chegada', 'terminei', 'aguardando', 'apoio-familiar', 'tenho-dinheiro', 'bolsa-concedida', 'salvar-bolsa', 'avise-me']);
 
 // Remove caracteres de controle (menos quebra de linha e tab), marcas de direção invisíveis e quebras em excesso.
 export const sanitizeInput = (s) => String(s || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, '').replace(/\n{4,}/g, '\n\n\n').trim();
@@ -344,6 +351,23 @@ async function agentReply(provider, user, { mensagem, contexto, historico }, sig
   if (avisoMemoria) texto = `${avisoMemoria}${texto ? `\n\n${texto}` : ''}`;
   const seen = new Set();
   const fontesUnicas = fontes.filter((f) => { const k = f.url || f.titulo; if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+  // Modelos locais quase nunca chamam ferramentas de ESCRITA sozinhos ("coloque no calendário que amanhã tenho
+  // consulta" virava consulta à agenda e nenhuma proposta). Pedido de ação sem proposta, ou resposta vazia: o
+  // interpretador do Modo Guiado (mesmas ferramentas, mesmas regras) monta a proposta. Nada grava sem confirmação.
+  if (local && !proposta && !pedidoMemoria && (ACTION_REQUEST.test(normalize(mensagem)) || !texto.trim())) {
+    const g = await guidedReply(ctx.user, { mensagem, acao: undefined, contexto, historico });
+    // Também quando o interpretador entendeu um pedido de escrita mas a regra o recusou (ex.: missão bloqueada):
+    // a explicação dele vem do motor; a do modelo, não.
+    if (g.proposta || !texto.trim() || (g.compreendido && WRITE_INTENTS.has(g.intencao))) {
+      recordGuard(g.proposta ? 'acao-pelo-interpretador' : 'resposta-vazia');
+      return {
+        ...g, modo: 'ia', provedor: provider.nome,
+        ferramentas: [...usadas, ...(g.ferramentas || [])],
+        fontes: g.fontes?.length ? g.fontes : fontesUnicas,
+        _metricas: { etapas, ferramentas: totalCalls, primeiroTextoMs, cargaMs },
+      };
+    }
+  }
   return {
     modo: 'ia', provedor: provider.nome, intencao: 'ia', compreendido: true,
     texto: texto || (proposta ? 'Preparei a ação abaixo. Confirma?' : 'Não consegui montar uma resposta agora.'),

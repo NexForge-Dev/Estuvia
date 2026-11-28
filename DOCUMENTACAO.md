@@ -74,6 +74,8 @@ Create an account → onboarding (6 steps: origin, education, languages, budget,
 
 **AI (optional):** without a key, the Mentor answers in "verified base" mode (quick actions computed from the journey's real data). To enable Claude: `cp .env.example .env`, fill in `ANTHROPIC_API_KEY` and restart.
 
+**Estuvia AI (local, optional):** the Mentor can also run on a local open-source model (Qwen3 8B on Ollama, GPU) with RAG over the Estuvia knowledge base: `npm run ai:start` then `npm run dev:ai` (reads `.env.ai.local`, never used in production). See docs 33 (architecture and evaluation), 34 (local setup) and 35 (moving to a dedicated server).
+
 **Illustrations:** covers and banners are original SVG art (`npm`-free): `node scripts/generate-art.mjs`. To use real photos, save files with the same name in `public/img/`.
 
 ---
@@ -1260,7 +1262,7 @@ As falhas que sobram mudam de cenário a cada rodada e são de profundidade, nã
 ### 10. Limitações conhecidas
 
 - **8B erra detalhes.** As guardas cobrem as regras críticas, mas não a completude (ex.: esquecer um documento). Respostas sobre exigências devem continuar apontando a fonte oficial.
-- **Modelos locais quase não chamam ferramentas sozinhos** quando o contexto parece bastar. Por isso existe a pré-busca. Pedidos de escrita que não sejam memória (agendar, atualizar missão) dependem do modelo chamar a ferramenta; o Modo Guiado continua mais confiável para isso.
+- **Modelos locais quase não chamam ferramentas sozinhos**, nem as de escrita: "coloque no calendário que amanhã tenho consulta no consulado" virava só uma consulta à agenda. Por isso existem a pré-busca (leitura) e, para pedidos de ação sem proposta, o interpretador do Modo Guiado: ele monta a proposta com as mesmas ferramentas e regras ("Consulta com consulado", amanhã, dia e hora editáveis), e nada grava sem confirmação. Resposta vazia do modelo também cai nele. Pedidos de ação que o interpretador não reconhece continuam dependendo do modelo.
 - **Consulados fora do Brasil não estão na base.** Para outros países, o Mentor orienta a confirmar no consulado local.
 - **VRAM no limite com o 8B.** Com o navegador e outros programas usando a GPU, parte do modelo pode ir para a RAM e ficar mais lento (o painel mostra a % na GPU). `npm run ai:stop` libera a placa.
 - **Uma conversa por vez** (`AI_MAX_CONCURRENT_REQUESTS=1`). Num servidor dedicado, aumente junto com `OLLAMA_NUM_PARALLEL` ([35](#doc-35)).

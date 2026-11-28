@@ -238,7 +238,19 @@ async function unavailable(u) {
 
 // ---------- Agenda ----------
 
+// Compromisso que o estudante JÁ TEM ("amanhã eu tenho consulta com o consulado"): vira o título do evento.
+// Sem isso, "consulado" casava com a Missão 5.1 (Identificar o consulado) e o evento saía com o nome errado.
+const APPOINTMENT = /(?:tenho|terei|vou ter|marquei|marcaram|tenho que ir (?:a|ao|na|no)|preciso ir (?:a|ao|na|no))\s+(?:uma?\s+)?((?:consulta|reuni[ãa]o|entrevista|prova|aula|atendimento|compromisso|cita(?: previa| prévia)?|exame|visita|agendamento|encontro|apresenta[çc][ãa]o|m[ée]dico|dentista|biometria|retirada)\b.*)$/i;
+function appointmentFromText(u) {
+  const m = APPOINTMENT.exec(u.raw);
+  if (!m) return null;
+  const t = m[1].replace(/\b(amanh[ãa]|hoje|depois de amanh[ãa]|(na |no |nesta |neste )?(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(-feira)?|[àa]s? \d{1,2}(h|:)\d{0,2}|\d{1,2}h\d{0,2}|dia \d{1,2}(\/\d{1,2})?)\b/gi, '').replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '').trim();
+  return t ? capital(t).slice(0, 100) : null;
+}
+
 function taskFromText(u) {
+  const appt = appointmentFromText(u);
+  if (appt) return appt;
   const m = /(?:tarefa (?:de|para)|para eu|pra eu|lembrete (?:de|para)|compromisso (?:de|para))\s+(.+)$/i.exec(u.raw);
   if (!m) return null;
   return capital(m[1].replace(/\b(amanh[ãa]|hoje|depois de amanh[ãa]|(na |no |nesta |neste )?(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(-feira)?|[àa]s? \d{1,2}(h|:)\d{0,2}|\d{1,2}h\d{0,2}|dia \d{1,2}(\/\d{1,2})?)\b/gi, '').replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '').trim()).slice(0, 100) || null;
@@ -249,7 +261,9 @@ async function schedule(u) {
   const time = parseTime(u.t);
   const jr = u.jr;
   const j = u.journey();
-  const def = matchMission(u.t) || (u.ctx.contexto.missaoId ? missionById(u.ctx.contexto.missaoId) : null);
+  // Compromisso próprio ("tenho consulta com o consulado") não é missão, a não ser que ela seja citada pelo número.
+  const appt = appointmentFromText(u);
+  const def = (appt && !/miss[aã]o \d/.test(u.t)) ? null : matchMission(u.t) || (u.ctx.contexto.missaoId ? missionById(u.ctx.contexto.missaoId) : null);
   const state = def && j ? flatMissions(j).find((m) => m.id === def.id) : null;
   const free = taskFromText(u);
   if (!def && !free) return reply(u, 'agendar', { texto: 'Claro! O que você quer que eu coloque na agenda, e para quando?', sugestoes: j?.proximaMissao ? [msg(`Agende para amanhã a Missão ${j.proximaMissao.label}`, `Missão ${j.proximaMissao.label} amanhã`)] : [] });
@@ -262,7 +276,7 @@ async function schedule(u) {
     const next = j.proximaMissao;
     return reply(u, 'agendar', { texto: `A **Missão ${state.label} - ${state.titulo}** ainda está bloqueada. Antes, falta: ${state.bloqueadaPor.map((b) => `${b.label ? `${b.label} ` : ''}${b.titulo}`).join(', ')}.${next ? ` Que tal agendar a próxima missão liberada, a **${next.label} - ${next.titulo}**?` : ''}`, sugestoes: next ? [msg(`Agende para ${dateLabel(date, u.ctx.today).split(' (')[0]} a Missão ${next.label}`, `Agendar Missão ${next.label}`)] : [] });
   }
-  const minutos = state ? Math.min(60, Math.max(15, Math.round((missionById(def.id).duracaoMin || 45) / 15) * 15)) : 45;
+  const minutos = state ? Math.min(60, Math.max(15, Math.round((missionById(def.id).duracaoMin || 45) / 15) * 15)) : appt ? 60 : 45;
   const slot = findSlot(u.user, date, minutos, time);
   if (!slot) return reply(u, 'agendar', { texto: `Seu dia ${dateLabel(date, u.ctx.today)} já está cheio nos horários livres. Quer outro dia?`, sugestoes: [msg(`${u.raw.replace(/[.!?\s]+$/, '')} amanhã`, 'Outro dia')] });
   const titulo = state ? `Missão ${state.label} - ${state.titulo}` : free;
@@ -273,7 +287,7 @@ async function schedule(u) {
   if (slot.conflito) notas.push(`Atenção: nesse horário você já tem "${slot.conflito.titulo}".`);
   else if (slot.foraDaDisponibilidade) notas.push('Esse horário fica fora dos horários livres que você cadastrou na Agenda.');
   return reply(u, 'agendar', {
-    texto: `${state ? `Encontrei a tarefa **${state.titulo}** (Missão ${state.label}).` : 'Combinado.'} Vou adicionar um compromisso para **${dateLabel(date, u.ctx.today)}, às ${timeLabel(slot.inicio)}** (${minutos} min) no seu calendário.${notas.length ? `\n\n${notas.join(' ')}` : ''}\n\nConfirma?`,
+    texto: `${state ? `Encontrei a tarefa **${state.titulo}** (Missão ${state.label}).` : 'Combinado.'} Vou adicionar ${appt ? `**${titulo}**` : 'um compromisso'} para **${dateLabel(date, u.ctx.today)}, às ${timeLabel(slot.inicio)}** (${minutos} min) no seu calendário.${appt && !time ? ' Você não disse o horário: ajuste abaixo antes de confirmar.' : ''}${notas.length ? `\n\n${notas.join(' ')}` : ''}\n\nConfirma?`,
     proposta: p.proposta,
   });
 }

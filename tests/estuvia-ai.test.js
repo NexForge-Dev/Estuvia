@@ -366,6 +366,35 @@ test('escrita pelo modelo local vira proposta; só executa na confirmação, uma
   assert.equal(users.findById(s.uid).mentor.notas.length, 1);
 });
 
+test('pedido de agenda: modelo local não chama a escrita, a plataforma monta a proposta certa (e só grava ao confirmar)', async () => {
+  const s = await student();
+  // O "modelo" só consulta a agenda e responde sem proposta, como o Qwen3 fez de verdade.
+  chatQueue.push(reply('', [call('get_calendar_events', {})]));
+  chatQueue.push(reply('Sua agenda está vazia amanhã.'));
+  const before = (users.findById(s.uid).planner || []).length;
+  const r = await say(s, 'voce consegue colocar no meu calendário que amanha eu tenho consulta com consulado?');
+  assert.equal(r.data.modo, 'ia');
+  assert.ok(r.data.proposta, 'proposta criada');
+  const passo = r.data.proposta.passos[0];
+  assert.equal(passo.ferramenta, 'create_calendar_event');
+  assert.equal(passo.entrada.itens[0].titulo, 'Consulta com consulado');
+  assert.ok(!passo.entrada.itens[0].missaoId, 'não confunde com a missão "Identificar o consulado"');
+  assert.match(r.data.texto, /Consulta com consulado/);
+  assert.equal((users.findById(s.uid).planner || []).length, before, 'nada gravado antes de confirmar');
+  const c = await s.req('POST', `/mentor/actions/${r.data.proposta.id}/confirm`, {});
+  assert.equal(c.status, 200);
+  assert.ok(users.findById(s.uid).planner.some((e) => e.titulo === 'Consulta com consulado'));
+});
+
+test('resposta vazia do modelo: o estudante recebe a resposta do interpretador, nunca "Não consegui montar"', async () => {
+  const s = await student();
+  chatQueue.push(reply(''));
+  const r = await say(s, 'Quais documentos ainda faltam?');
+  assert.equal(r.data.modo, 'ia');
+  assert.doesNotMatch(r.data.texto, /Não consegui montar/);
+  assert.ok(r.data.texto.length > 20);
+});
+
 test('memória recusa documento, saúde e dado bancário; o modelo não consegue contornar', async () => {
   assert.equal(sensitiveReason('meu CPF é 123.456.789-09'), 'identificacao');
   assert.equal(sensitiveReason('tenho diagnóstico de ansiedade e tomo medicação'), 'saude');
