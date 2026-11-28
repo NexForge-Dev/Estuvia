@@ -15,6 +15,35 @@ import os from 'node:os';
 import path from 'node:path';
 import { aiConfig, isLoopbackUrl } from '../../server/ai/config.js';
 import { ollamaStatus, unloadModel } from '../../server/ai/ollama-status.js';
+import { sttConfig } from '../../server/ai/transcribe.js';
+
+// ---------- Transcrição de voz (whisper.cpp) ----------
+// Roda na CPU de propósito: a GPU de 8 GB já está ocupada pelo Mentor (8B + embeddings = 7,6 GB).
+const WHISPER_DIR = process.env.WHISPER_DIR || path.join(process.env.LOCALAPPDATA || os.homedir(), 'Programs', 'whisper.cpp');
+const whisperExe = () => [path.join(WHISPER_DIR, 'Release', 'whisper-server.exe'), path.join(WHISPER_DIR, 'whisper-server.exe'), path.join(WHISPER_DIR, 'whisper-server')].find((f) => fs.existsSync(f));
+const sttModel = () => path.join(WHISPER_DIR, 'models', process.env.AI_STT_MODEL || 'ggml-small-q5_1.bin');
+async function sttUp() {
+  try { const r = await fetch(`${sttConfig().url}/`, { signal: AbortSignal.timeout(1500) }); return r.status < 500; } catch { return false; }
+}
+async function startStt() {
+  const cfg = sttConfig();
+  if (!cfg.enabled) return;
+  if (await sttUp()) { console.log(`Transcrição de voz já estava no ar em ${cfg.url}.`); return; }
+  const exe = whisperExe();
+  if (!exe || !fs.existsSync(sttModel())) { console.log(`Transcrição de voz: whisper-server ou modelo não encontrado em ${WHISPER_DIR} (ver docs/34, "Voz").`); return; }
+  const u = new URL(cfg.url);
+  if (!isLoopbackUrl(cfg.url)) { console.log(`AI_STT_URL aponta para servidor remoto (${u.host}): nada a iniciar aqui.`); return; }
+  const threads = String(Math.max(4, Math.min(12, os.cpus().length - 4)));
+  const logFile = path.join(os.tmpdir(), 'estuvia-whisper.log');
+  const out = fs.openSync(logFile, 'a');
+  const child = spawn(exe, ['-m', sttModel(), '--host', u.hostname, '--port', u.port || '8178', '-t', threads], { detached: true, stdio: ['ignore', out, out], windowsHide: true });
+  child.unref();
+  process.stdout.write(`Iniciando a transcrição de voz (${path.basename(sttModel())}, ${threads} threads, log: ${logFile})`);
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) { await sleep(500); process.stdout.write('.'); up = await sttUp(); }
+  console.log(up ? ' ok' : ' não subiu em 30 s (veja o log)');
+}
+
 
 const cmd = process.argv[2] || 'status';
 const flags = new Set(process.argv.slice(3));
@@ -42,6 +71,7 @@ async function printStatus() {
   console.log(st.carregados.length ? 'Carregados agora:' : 'Nenhum modelo carregado (a GPU está livre).');
   for (const m of st.carregados) console.log(`  - ${m.nome.padEnd(44)} total ${fmtMb(m.totalMb)} · VRAM ${fmtMb(m.vramMb)} · RAM ${fmtMb(m.ramMb)} · ${m.naGpuPct}% na GPU · contexto ${m.contexto}`);
   if (st.gpu) console.log(`GPU: ${st.gpu.nome} · VRAM ${st.gpu.vramUsadaMb}/${st.gpu.vramTotalMb} MB · uso ${st.gpu.utilizacaoPct}% · ${st.gpu.temperaturaC} °C`);
+  if (sttConfig().enabled) console.log(`Transcrição de voz: ${(await sttUp()) ? `no ar em ${sttConfig().url}` : 'fora do ar'} (${path.basename(sttModel())}, CPU)`);
   return st;
 }
 
@@ -94,6 +124,14 @@ async function start() {
 }
 
 async function stop() {
+  // Transcrição de voz: encerra o whisper-server local.
+  if (sttConfig().enabled && isLoopbackUrl(sttConfig().url)) {
+    try {
+      if (isWin) execFileSync('taskkill', ['/IM', 'whisper-server.exe', '/F'], { stdio: 'ignore' });
+      else execFileSync('pkill', ['-f', 'whisper-server'], { stdio: 'ignore' });
+      console.log('Transcrição de voz encerrada.');
+    } catch { /* não estava rodando */ }
+  }
   const st = await ollamaStatus({ fresh: true });
   if (st.noAr) {
     for (const m of st.carregados) { await unloadModel(m.nome).catch(() => {}); console.log(`Descarregado: ${m.nome}`); }
@@ -126,7 +164,7 @@ async function setup() {
   }
 }
 
-if (cmd === 'start') await start();
+if (cmd === 'start') { await startStt(); await start(); }
 else if (cmd === 'setup') await setup();
 else if (cmd === 'stop') await stop();
 else await printStatus();

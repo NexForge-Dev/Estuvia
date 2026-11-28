@@ -23,6 +23,19 @@ export const api = {
   patch: (url, body) => request('PATCH', url, body),
   del: (url, body) => request('DELETE', url, body),
 
+  // Envia um áudio WAV (transcrição de voz do Mentor) e devolve o JSON.
+  async audio(url, blob) {
+    const res = await fetch(`/api${url}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'audio/wav', 'X-Requested-With': 'travessia' },
+      body: blob,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Não consegui transcrever agora.');
+    return data;
+  },
+
   // SSE genérico (Mentor): entrega cada evento a onEvent(tipo, dados) e devolve os dados do evento "final".
   // Linhas de comentário (": ping") só mantêm a conexão viva e são ignoradas.
   async stream(url, payload, onEvent) {

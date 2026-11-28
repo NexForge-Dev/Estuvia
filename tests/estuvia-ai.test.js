@@ -590,3 +590,68 @@ test('admin: status da Estuvia AI (Ollama, GPU×RAM, RAG, métricas) e teste pel
   const ck = (await admin('POST', '/admin/ai/check')).data;
   assert.equal(ck.mentor.ok, true);
 });
+
+// ---------------------------------------------------------------------------
+// Voz: "eu falo, ele escreve" (whisper-server falso; o áudio nunca sai da máquina)
+// ---------------------------------------------------------------------------
+
+const sttHits = [];
+let sttUp = true;
+const fakeStt = http.createServer((req, res) => {
+  const parts = [];
+  req.on('data', (c) => parts.push(c));
+  req.on('end', () => {
+    if (!sttUp) { req.socket.destroy(); return; }
+    if (req.method === 'GET') { res.writeHead(200); return res.end('ok'); }
+    const body = Buffer.concat(parts).toString('latin1');
+    sttHits.push({ url: req.url, lang: /name="language"\r\n\r\n(\w+)/.exec(body)?.[1], hasWav: body.includes('RIFF') });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ text: ' Você consegue colocar no meu calendário que amanhã eu tenho consulta? [BLANK_AUDIO]' }));
+  });
+});
+const wav = (seconds) => {
+  const n = Math.round(16000 * seconds);
+  const b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  return b;
+};
+
+test('voz: microfone só com o serviço no ar; transcreve WAV, limpa marcas, valida áudio e exige login', async () => {
+  fakeStt.listen(0, '127.0.0.1');
+  await new Promise((r) => fakeStt.once('listening', r));
+  process.env.AI_ENABLE_STT = 'true';
+  process.env.AI_STT_URL = `http://127.0.0.1:${fakeStt.address().port}`;
+  const { wavSeconds } = await import('../server/ai/transcribe.js');
+  try {
+    assert.equal(Math.round(wavSeconds(wav(2.5)) * 10) / 10, 2.5);
+    assert.equal(wavSeconds(Buffer.from('não é áudio')), null);
+    const s = await student();
+    assert.equal((await s.req('GET', '/mentor')).data.voz.disponivel, true);
+    // O cliente do teste guarda o cookie internamente: faz login de novo para obter o cabeçalho.
+    const login = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' }, body: JSON.stringify({ email: `ai${n}@teste.dev`, senha: 'segura123' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const send = (body, q = '') => fetch(`${base}/mentor/transcribe${q}`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Requested-With': 'travessia', Cookie: cookie }, body });
+    const ok = await send(wav(3), '?lang=pt');
+    assert.equal(ok.status, 200);
+    const d = await ok.json();
+    assert.equal(d.texto, 'Você consegue colocar no meu calendário que amanhã eu tenho consulta?');
+    assert.equal(d.segundos, 3);
+    assert.equal(sttHits.at(-1).lang, 'pt');
+    assert.ok(sttHits.at(-1).hasWav);
+    assert.equal((await send(Buffer.from('lixo que não é wav'))).status, 400);
+    assert.equal((await send(wav(0.1))).status, 400);
+    const anon = await fetch(`${base}/mentor/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Requested-With': 'travessia' }, body: wav(2) });
+    assert.equal(anon.status, 401, 'sem login não transcreve');
+    sttUp = false;
+    await new Promise((r) => setTimeout(r, 10_100)); // espera o cache de disponibilidade (10 s) expirar
+    assert.equal((await s.req('GET', '/mentor')).data.voz.disponivel, false);
+    assert.equal((await send(wav(2))).status, 503);
+  } finally {
+    sttUp = true;
+    delete process.env.AI_ENABLE_STT;
+    delete process.env.AI_STT_URL;
+    fakeStt.close();
+  }
+});

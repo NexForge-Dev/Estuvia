@@ -43,6 +43,47 @@ const fill = (attrs, pct) => { const el = h('span', attrs); el.style.width = `${
 const time = (t) => (t ? `${Number(t.slice(0, 2))}h${t.slice(3) === '00' ? '' : t.slice(3)}` : '');
 
 // ---------------------------------------------------------------------------
+// Voz: grava no navegador e converte para WAV 16 kHz mono (o formato que o whisper.cpp lê direto).
+// ---------------------------------------------------------------------------
+
+async function startRecording({ maxMs, onTick }) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const rec = new MediaRecorder(stream);
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const t0 = Date.now();
+  const tick = setInterval(() => onTick?.(Math.round((Date.now() - t0) / 1000)), 1000);
+  const done = new Promise((resolve, reject) => {
+    rec.onstop = () => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); resolve(new Blob(chunks, { type: rec.mimeType })); };
+    rec.onerror = (e) => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); reject(e.error || new Error('Falha na gravação.')); };
+  });
+  rec.start();
+  const limit = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, maxMs);
+  return { done, stop: () => { clearTimeout(limit); if (rec.state !== 'inactive') rec.stop(); } };
+}
+
+async function toWav16k(blob) {
+  const ctx = new AudioContext();
+  let audio;
+  try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close(); }
+  const rate = 16000;
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
+  const src = off.createBufferSource();
+  src.buffer = audio;
+  src.connect(off.destination);
+  src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const view = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); view.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE');
+  str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  str(36, 'data'); view.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return new Blob([view], { type: 'audio/wav' });
+}
+
+// ---------------------------------------------------------------------------
 // Cartões de resultado
 // ---------------------------------------------------------------------------
 
@@ -287,7 +328,36 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
   const log = h('div', { class: 'mt-log', 'aria-live': 'polite' });
   const input = h('textarea', { rows: 1, maxlength: 3000, placeholder: mission ? `Pergunte sobre a Missão ${mission.label}…` : 'Ex.: "Agende para amanhã a tarefa de pedir meu histórico"', 'aria-label': 'Sua mensagem' });
   const sendBtn = h('button', { class: 'btn btn-cta mt-send', type: 'submit', 'aria-label': 'Enviar' }, icon('send', { size: 16 }));
-  const form = h('form', { class: 'mt-form' }, input, sendBtn);
+  // Voz: toque para falar, toque de novo para parar. O texto cai NA CAIXA para revisar; nada é enviado sozinho.
+  const micBtn = h('button', { class: 'icon-btn mt-mic', type: 'button', hidden: true, title: 'Falar (transcrever)', 'aria-label': 'Falar: transcrever minha voz', 'aria-pressed': 'false' }, icon('mic', { size: 18 }));
+  const form = h('form', { class: 'mt-form' }, input, micBtn, sendBtn);
+  let recording = null;
+  micBtn.addEventListener('click', async () => {
+    if (recording) { recording.stop(); return; }
+    const placeholder = input.placeholder;
+    try {
+      recording = await startRecording({ maxMs: (info?.voz?.maxSegundos || 60) * 1000, onTick: (s) => { input.placeholder = `Ouvindo… ${s}s (toque no quadrado para parar)`; } });
+      micBtn.classList.add('rec'); micBtn.setAttribute('aria-pressed', 'true'); micBtn.replaceChildren(icon('stopsq', { size: 16 }));
+      input.placeholder = 'Ouvindo… fale agora';
+      const blob = await recording.done;
+      recording = null;
+      micBtn.classList.remove('rec'); micBtn.setAttribute('aria-pressed', 'false'); micBtn.replaceChildren(icon('mic', { size: 18 }));
+      micBtn.disabled = true; input.placeholder = 'Transcrevendo…';
+      const wav = await toWav16k(blob);
+      const lang = locale().slice(0, 2);
+      const r = await api.audio(`/mentor/transcribe?lang=${['pt', 'es', 'en'].includes(lang) ? lang : 'auto'}`, wav);
+      input.value = input.value.trim() ? `${input.value.trim()} ${r.texto}` : r.texto;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    } catch (e) {
+      const negado = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+      toast(negado ? 'Permita o uso do microfone no navegador para falar com o Mentor.' : e?.name === 'NotFoundError' ? 'Nenhum microfone encontrado.' : e.message || 'Não consegui gravar.', 'err');
+    } finally {
+      recording?.stop?.(); recording = null;
+      micBtn.disabled = false; micBtn.classList.remove('rec'); micBtn.setAttribute('aria-pressed', 'false'); micBtn.replaceChildren(icon('mic', { size: 18 }));
+      input.placeholder = placeholder;
+    }
+  });
   const quick = h('div', { class: 'mt-quick chips' });
   const convBtn = h('button', { class: 'icon-btn', type: 'button', hidden: true, title: 'Conversas anteriores', 'aria-label': 'Conversas anteriores', onClick: () => showConversations() }, icon('clock', { size: 17 }));
   const envLine = h('p', { class: 'mt-env small', hidden: true });
@@ -438,6 +508,8 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
     envLine.hidden = !data.modelo;
     if (data.modelo) envLine.textContent = `Ambiente de testes · ${data.provedor || data.provedorId}${data.ambiente ? ` · ${data.ambiente}` : ''}`;
     convBtn.hidden = !data.memoriaConversas?.disponivel;
+    // Microfone só com o servidor de transcrição no ar e navegador que grava áudio.
+    micBtn.hidden = !(data.voz?.disponivel && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
     mount(quick, data.acoesRapidas.map((q) => h('button', { type: 'button', class: 'chip', onClick: () => send(null, q.rotulo, q.id) }, q.rotulo)));
     if (!history.length) {
       const name = state.me?.user?.profile?.apelido || state.me?.user?.profile?.nome?.split(' ')[0] || '';

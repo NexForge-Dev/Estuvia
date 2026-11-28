@@ -14,6 +14,9 @@ import { mentorState, setPreferences, deleteNote, clearMemory, dismissInsight, P
 import { getProvider } from '../mentor/providers/index.js';
 import { aiConfig } from '../ai/config.js';
 import { ollamaStatus, hasModel } from '../ai/ollama-status.js';
+import express from 'express';
+import { sttAvailable, transcribe, wavSeconds, MAX_BYTES, MAX_SECONDS } from '../ai/transcribe.js';
+import { recordGuard } from '../ai/metrics.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -49,6 +52,8 @@ router.get('/', async (req, res) => {
     provedor: cfg.showProvider ? m.provedor : null, modelo: cfg.showProvider ? m.modelo : null, provedorId: cfg.showProvider ? m.provedorId : null,
     ambiente: cfg.showProvider ? cfg.aiEnv : null,
     disponibilidade: await availability(),
+    // Microfone (transcrição local com whisper.cpp): só aparece quando o servidor de transcrição está no ar.
+    voz: { disponivel: await sttAvailable(), maxSegundos: MAX_SECONDS },
     streaming: true,
     memoriaConversas: { disponivel: cfg.enableMemory, ativa: conversationsOn(req.user), retencaoDias: cfg.retentionDays },
     acoesRapidas: QUICK_ACTIONS,
@@ -121,6 +126,31 @@ router.post('/message/stream', messageLimiter, async (req, res) => {
   } finally {
     clearInterval(ping);
     res.end();
+  }
+});
+
+// ---------- Voz: "eu falo, ele escreve" ----------
+// Recebe WAV (16 kHz mono, convertido no navegador), devolve o texto para a caixa de mensagem.
+// O áudio não é gravado em disco nem vai para log; o texto também não é registrado.
+const voiceLimiter = limit(60);
+router.post('/transcribe', voiceLimiter, express.raw({ type: ['audio/wav', 'audio/x-wav', 'audio/wave'], limit: MAX_BYTES }), async (req, res) => {
+  if (!(await sttAvailable())) return res.status(503).json({ error: 'A transcrição de voz não está disponível agora. Digite sua mensagem.' });
+  const secs = wavSeconds(req.body);
+  if (secs === null) return res.status(400).json({ error: 'Áudio inválido. Grave de novo.' });
+  if (secs < 0.3) return res.status(400).json({ error: 'Não ouvi nada. Segure o microfone e fale um pouco mais.' });
+  if (secs > MAX_SECONDS + 1) return res.status(413).json({ error: `Grave no máximo ${MAX_SECONDS} segundos por vez.` });
+  const lang = ['pt', 'es', 'en'].includes(String(req.query.lang)) ? String(req.query.lang) : 'auto';
+  const abort = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+  try {
+    const r = await transcribe(req.body, { lang, signal: abort.signal });
+    recordGuard('voz-transcrita');
+    if (!r.texto) return res.status(422).json({ error: 'Não consegui entender o áudio. Tente falar mais perto do microfone.' });
+    res.json({ texto: r.texto.slice(0, 3000), segundos: Math.round(secs * 10) / 10, ms: r.ms });
+  } catch (err) {
+    if (abort.signal.aborted) return;
+    console.error('[voz] transcrição falhou:', err.message);
+    res.status(503).json({ error: 'Não consegui transcrever agora. Digite sua mensagem ou tente de novo.' });
   }
 });
 

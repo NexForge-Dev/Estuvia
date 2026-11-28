@@ -3304,6 +3304,30 @@ Para liberar a GPU: `npm run ai:stop`, ou só descarregar e manter o Ollama no a
 
 A 1ª mensagem depois de carregar o modelo leva mais tempo; as seguintes, de 3 a 6 s.
 
+### 6b. Voz: "eu falo, ele escreve"
+
+O botão de **microfone** no Mentor grava a sua fala e escreve o texto na caixa de mensagem. Você revisa e envia. A transcrição é **local**: whisper.cpp rodando no seu PC; o áudio não vai para nenhum serviço externo, não é gravado em disco e o texto não vai para log.
+
+Instalação (feita nesta máquina em 28/11/2026, com o sha256 conferido no GitHub e no Hugging Face):
+
+```powershell
+# 1. whisper.cpp para Windows, versão CPU com BLAS (21 MB), em %LOCALAPPDATA%\Programs\whisper.cpp
+#    https://github.com/ggml-org/whisper.cpp/releases  →  whisper-blas-bin-x64.zip (b5907)
+# 2. Modelo em %LOCALAPPDATA%\Programs\whisper.cpp\models
+#    https://huggingface.co/ggerganov/whisper.cpp  →  ggml-small-q5_1.bin (181 MB)
+#    opcional, mais preciso e mais lento: ggml-large-v3-turbo-q5_0.bin (547 MB)
+```
+
+No `.env.ai.local`: `AI_ENABLE_STT=true`, `AI_STT_URL=http://127.0.0.1:8178` e `AI_STT_MODEL=ggml-small-q5_1.bin`. O `npm run ai:start` liga o servidor de transcrição junto com o Ollama, e o `npm run ai:stop` desliga os dois. O microfone só aparece quando o serviço está no ar.
+
+**Por que na CPU:** a GPU de 8 GB já está com 7,6 GB ocupados pelo Mentor (8B + embeddings).
+
+**Medição** (linha de comando, ~12 s de fala em português, incluindo carregar o modelo): small em 3,1 s e turbo em 11,2 s; os dois transcreveram a frase de teste sem erro. Com o servidor no ar o modelo fica carregado, então cada pedido deve levar menos que isso; **essa medição ainda não foi feita**.
+
+Limites: até 60 s por gravação e 60 gravações por hora por conta. O navegador pede permissão para usar o microfone na primeira vez.
+
+Em produção a Vercel bloqueia o microfone (`Permissions-Policy: microphone=()` no `vercel.json`) e não há servidor de transcrição. Para ligar lá, troque para `microphone=(self)` e aponte `AI_STT_URL` para um whisper-server atrás de proxy com chave (`AI_STT_API_KEY`), como o Ollama no [35](#doc-35).
+
 ### 7. Painel do administrador
 
 `#/admin/ia` (conta do `ADMIN_EMAIL`): Ollama, modelos carregados (GPU × RAM), GPU, tempos (média, p95), RAG, fila, guardas acionadas, base indexada, **Reindexar base**, **Liberar GPU** e **Testar a IA** (a pergunta roda com a conta do admin).
