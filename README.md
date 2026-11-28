@@ -22,6 +22,8 @@ Create an account → onboarding (6 steps: origin, education, languages, budget,
 
 **AI (optional):** without a key, the Mentor answers in "verified base" mode (quick actions computed from the journey's real data). To enable Claude: `cp .env.example .env`, fill in `ANTHROPIC_API_KEY` and restart.
 
+**Estuvia AI (local, optional):** the Mentor can also run on a local open-source model (Qwen3 8B on Ollama, GPU) with RAG over the Estuvia knowledge base: `npm run ai:start` then `npm run dev:ai` (reads `.env.ai.local`, never used in production). See docs 33 (architecture and evaluation), 34 (local setup) and 35 (moving to a dedicated server).
+
 **Illustrations:** covers and banners are original SVG art (`npm`-free): `node scripts/generate-art.mjs`. To use real photos, save files with the same name in `public/img/`.
 
 ---

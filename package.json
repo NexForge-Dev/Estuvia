@@ -17,7 +17,16 @@
     "backup:run": "node scripts/backup/run.mjs",
     "backup:restore": "node scripts/backup/restore.mjs",
     "radar:import": "node scripts/radar-import.mjs",
-    "typecheck": "node scripts/typecheck.mjs"
+    "typecheck": "node scripts/typecheck.mjs",
+    "dev:ai": "node --env-file-if-exists=.env.ai.local --watch server/index.js",
+    "ai:start": "node --env-file-if-exists=.env.ai.local scripts/ai/ctl.mjs start",
+    "ai:stop": "node --env-file-if-exists=.env.ai.local scripts/ai/ctl.mjs stop",
+    "ai:status": "node --env-file-if-exists=.env.ai.local scripts/ai/ctl.mjs status",
+    "ai:index": "node --env-file-if-exists=.env.ai.local scripts/ai/index.mjs",
+    "ai:bench": "node --env-file-if-exists=.env.ai.local scripts/ai/bench.mjs",
+    "ai:eval": "node --env-file-if-exists=.env.ai.local scripts/ai/eval.mjs",
+    "ai:eval-embeddings": "node --env-file-if-exists=.env.ai.local scripts/ai/eval-embeddings.mjs",
+    "ai:setup": "node --env-file-if-exists=.env.ai.local scripts/ai/ctl.mjs setup"
   },
   "engines": {
     "node": ">=20"

@@ -130,6 +130,72 @@ function aiServiceCard(titulo, s, teste) {
       h('ul', { class: 'small adm-list' }, u.erros.map((e) => h('li', {}, `${fmtDT(e.em)} - ${e.mensagem}`)))) : null);
 }
 
+// ---------- Estuvia AI (modelo local, RAG, métricas) ----------
+const ms = (v) => (v == null ? '-' : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${v} ms`);
+const mb = (v) => (v == null ? '-' : v >= 1024 ? `${(v / 1024).toFixed(2)} GB` : `${v} MB`);
+
+function estuviaAICard(e, { onRefresh }) {
+  if (!e) return null;
+  const o = e.ollama;
+  const m = e.metricas;
+  const c = e.configuracao;
+  const idx = e.indice;
+  const result = h('div', { class: 'adm-ai-test-out' });
+  const input = h('textarea', { rows: 2, maxlength: 1500, placeholder: 'Pergunta de teste (roda no Mentor com a SUA conta de administrador, nunca na de um estudante)', 'aria-label': 'Pergunta de teste' });
+  const act = (url, label) => async (ev) => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try { const r = await api.post(url); toast(label, 'ok'); onRefresh(r.status); } catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+  };
+  const test = async (ev) => {
+    const btn = ev.currentTarget;
+    const q = input.value.trim();
+    if (q.length < 2) return toast('Escreva uma pergunta de teste.', 'err');
+    btn.disabled = true;
+    mount(result, h('p', { class: 'small muted' }, 'Rodando… (a 1ª mensagem pode levar alguns segundos para carregar o modelo na GPU)'));
+    try {
+      const r = await api.post('/admin/ai/test', { mensagem: q });
+      mount(result,
+        h('p', { class: 'small' }, tag(r.modo === 'ia' ? 'IA' : 'Modo Guiado', r.modo === 'ia' ? 'ok' : 'warn'), ` ${ms(r.ms)} · ${r.provedor}`, r.aviso ? ` · ${r.aviso}` : ''),
+        h('div', { class: 'adm-ai-answer' }, r.texto),
+        dl([
+          ['Ferramentas', r.ferramentas.length ? r.ferramentas.map((f) => `${f.nome}${f.ok ? '' : ' ✗'}`).join(', ') : 'nenhuma'],
+          ['Fontes citadas', r.fontes.length ? r.fontes.map((f) => f.titulo).join(' · ') : 'nenhuma'],
+          ['Recuperação (RAG)', `${r.recuperacao.modo} · ${ms(r.recuperacao.ms)} · ${r.recuperacao.encontrou ? 'encontrou' : 'nada confiável'}`],
+          r.proposta ? ['Proposta', `${r.proposta.titulo} (${r.proposta.passos} passo(s), não executada)`] : null,
+        ]),
+        h('details', {}, h('summary', { class: 'small' }, `Trechos recuperados (${r.recuperacao.trechos.length})`),
+          h('ul', { class: 'small adm-list' }, r.recuperacao.trechos.map((t) => h('li', {}, `${t.titulo} · ${t.categoria}${t.oficial ? ' · oficial' : ''}${t.similaridade != null ? ` · sim ${t.similaridade}` : ''} · ${t.metodo}${t.desatualizado ? ' · DESATUALIZADO' : ''}`)))));
+    } catch (err) { mount(result, h('p', { class: 'small adm-warn-text' }, err.message)); } finally { btn.disabled = false; }
+  };
+  const guardas = Object.entries(m.guardas || {});
+  return h('div', { class: 'adm-ai-card adm-ai-wide' },
+    h('div', { class: 'row wrap adm-detail-head' }, h('h3', {}, 'Estuvia AI'), tag(`ambiente: ${e.ambiente}`, 'muted'),
+      o ? (o.noAr ? tag(`Ollama ${o.versao} no ar`, 'ok') : tag('Ollama fora do ar', 'bad')) : tag('sem servidor local', 'muted')),
+    o && !o.noAr ? h('div', { class: 'adm-alert' }, icon('alert', { size: 16 }), h('span', {}, `${o.erro}. Inicie com npm run ai:start no computador de inferência. Enquanto isso o Mentor responde pelo Modo Guiado.`)) : null,
+    o ? dl([
+      ['Servidor de inferência', `${o.baseUrl}${o.local ? ' (local)' : ''}${o.latenciaMs != null ? ` · ${o.latenciaMs} ms` : ''}`],
+      ['Modelos carregados', o.carregados.length ? o.carregados.map((x) => `${x.nome}: ${mb(x.vramMb)} na GPU + ${mb(x.ramMb)} na RAM (${x.naGpuPct}% GPU, contexto ${x.contexto})`).join(' · ') : 'nenhum (carrega na próxima mensagem)'],
+      ['Instalados', o.instalados.map((x) => `${x.nome} (${mb(x.tamanhoMb)})`).join(', ') || '-'],
+      o.gpu ? ['GPU', `${o.gpu.nome} · VRAM ${o.gpu.vramUsadaMb}/${o.gpu.vramTotalMb} MB · uso ${o.gpu.utilizacaoPct}% · ${o.gpu.temperaturaC} °C`] : ['GPU', 'sem leitura (servidor remoto ou sem nvidia-smi)'],
+    ]) : null,
+    dl([
+      ['Configuração', `contexto ${c.contextoTokens} tokens · ${c.concorrencia} conversa(s) por vez · até ${c.maxFerramentas} ferramentas · RAG ${c.rag ? 'ligado' : 'desligado'} · memória ${c.memoria ? 'disponível' : 'desligada'} · ${c.localOnly ? 'só servidor local' : 'servidor remoto permitido'}`],
+      ['Tempo de resposta', `média ${ms(m.resposta.mediaMs)} · p50 ${ms(m.resposta.p50Ms)} · p95 ${ms(m.resposta.p95Ms)} · ${m.resposta.n} resposta(s)`],
+      ['Primeiro texto (streaming)', `média ${ms(m.primeiroTexto.mediaMs)} · p95 ${ms(m.primeiroTexto.p95Ms)}`],
+      ['Caiu no Modo Guiado', `${m.fallback.n} vez(es)`],
+      ['Recuperação (RAG)', `média ${ms(m.rag.mediaMs)} · p95 ${ms(m.rag.p95Ms)} · híbrida ${m.rag.hibrida} · só palavras ${m.rag.lexica}${m.rag.falhas ? ` · ${m.rag.falhas} falha(s) da busca semântica` : ''}`],
+      ['Fila', `${e.fila.ativas} em andamento, ${e.fila.esperando} esperando · espera média ${ms(m.fila.mediaMs)} · ${m.fila.desistencias} desistência(s)`],
+      ['Guardas acionadas', guardas.length ? guardas.map(([k, v]) => `${k}: ${v}`).join(' · ') : 'nenhuma'],
+      ['Última carga do modelo', ms(m.ultimaCargaModeloMs)],
+      ['Base de conhecimento', idx.existe ? `${idx.trechos} trechos indexados (${idx.modelo}) de ${idx.corpus} · ${idx.pendentes} pendente(s) · indexada ${relTime(idx.atualizadoEm)}` : `sem índice vetorial (${idx.modeloConfigurado}): busca só por palavras`],
+    ]),
+    h('div', { class: 'adm-toolbar' },
+      h('button', { class: 'btn btn-sm', type: 'button', onClick: act('/admin/ai/index', 'Base reindexada.') }, icon('refresh', { size: 14 }), 'Reindexar base'),
+      o?.carregados.length ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: act('/admin/ai/unload', 'Modelo descarregado: GPU livre.') }, 'Liberar GPU (descarregar)') : null),
+    h('div', { class: 'adm-ai-test' }, h('strong', { class: 'small' }, 'Testar a IA'), input, h('button', { class: 'btn btn-sm btn-cta', type: 'button', onClick: test }, 'Enviar pergunta de teste'), result),
+    h('p', { class: 'small muted' }, 'Nenhum texto de conversa é gravado nos logs: o painel guarda só tempos, contagens e erros técnicos.'));
+}
+
 function aiPanel(ia) {
   const box = h('div');
   let teste = null;
@@ -138,12 +204,15 @@ function aiPanel(ia) {
       h('p', { class: 'small muted' }, 'O teste confere a chave e o modelo direto no provedor, sem gastar tokens. Contadores e falhas vêm do uso real dos estudantes.'),
       h('button', { class: 'btn btn-sm', type: 'button', onClick: run }, icon('refresh', { size: 14 }), 'Testar agora')),
     h('div', { class: 'adm-ai-grid' }, aiServiceCard('Mentor', status.mentor, teste?.mentor), aiServiceCard('Assistente (Guia)', status.assistente, teste?.assistente)),
+    estuviaAICard(status.estuviaAI, { onRefresh: (st) => draw(st) }),
     teste ? h('p', { class: 'small muted' }, `Último teste: ${fmtDT(teste.testadoEm)}`) : null);
   async function run(e) {
     e.currentTarget.disabled = true;
     try { const r = await api.post('/admin/ai/check'); teste = r; draw(r.status); } catch (err) { toast(err.message, 'err'); e.currentTarget.disabled = false; }
   }
   draw(ia);
+  // A visão geral traz o status resumido; o completo (Ollama, GPU, RAG) vem de /admin/ai.
+  if (!ia.estuviaAI) api.get('/admin/ai').then(draw).catch(() => {});
   return h('section', { class: 'rd-panel' }, box);
 }
 

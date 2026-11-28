@@ -10,7 +10,13 @@ import { emailEnabled, sendEmail } from '../email.js';
 import { RESET_TTL_MS, newResetToken, resetLink } from '../password-reset.js';
 import { usageReport, userUsage, moduleLabel } from '../usage.js';
 import { studentRow, studentReport, enrollmentOverview } from '../admin-student.js';
-import { aiStatus, checkAI } from '../ai-health.js';
+import { aiStatus, aiStatusFull, checkAI } from '../ai-health.js';
+import { handleMessage } from '../mentor/orchestrator.js';
+import { getProvider, resetProvider } from '../mentor/providers/index.js';
+import { unloadModel } from '../ai/ollama-status.js';
+import { buildIndex } from '../ai/rag/vectors.js';
+import { searchKnowledge } from '../ai/rag/search.js';
+import { aiConfig } from '../ai/config.js';
 import { systemStatus } from '../system-status.js';
 import { requestStats, recentLogs } from '../ops.js';
 import { DOCUMENTS } from '../content/documents.js';
@@ -138,11 +144,58 @@ router.get('/users', (req, res) => {
 });
 
 // Status da IA (chaves, uso, erros) e teste real de conexão.
-router.get('/ai', (req, res) => res.json(aiStatus()));
+router.get('/ai', async (req, res) => res.json(await aiStatusFull()));
 router.post('/ai/check', async (req, res) => {
+  resetProvider(); // relê MENTOR_PROVIDER/MENTOR_MODEL (troca de modelo sem reiniciar o servidor)
   const result = await checkAI();
   await audit.log({ action: 'admin-ai-check', userId: req.user.id, mentorOk: result.mentor.ok, assistenteOk: result.assistente.ok });
-  res.json({ ...result, status: aiStatus() });
+  res.json({ ...result, status: await aiStatusFull() });
+});
+
+// Testar a Estuvia AI pelo painel: a mensagem roda no Mentor COM A CONTA DO ADMIN (nunca na de um estudante).
+// Volta a resposta, o tempo, as ferramentas usadas e os trechos recuperados. O texto não vai para nenhum log.
+const aiTestLimiter = authUserLimiter;
+router.post('/ai/test', aiTestLimiter, async (req, res) => {
+  const parsed = z.object({ mensagem: z.string().trim().min(2).max(1500) }).strict().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Escreva uma pergunta de teste (2 a 1500 caracteres).' });
+  const t0 = Date.now();
+  const eventos = [];
+  const [reply, busca] = await Promise.all([
+    handleMessage(req.user, { mensagem: parsed.data.mensagem, contexto: { tela: 'admin' }, historico: [] }, { onEvent: (e) => { if (e.tipo !== 'delta') eventos.push({ tipo: e.tipo, nome: e.nome || null, ms: Date.now() - t0 }); } }),
+    searchKnowledge(parsed.data.mensagem, { k: 4 }),
+  ]);
+  await audit.log({ action: 'admin-ai-test', userId: req.user.id, modo: reply.modo, ms: Date.now() - t0 });
+  res.json({
+    ms: Date.now() - t0, modo: reply.modo, provedor: getProvider().nome, aviso: reply.aviso || null, texto: reply.texto,
+    ferramentas: reply.ferramentas || [], fontes: reply.fontes || [], proposta: reply.proposta ? { titulo: reply.proposta.titulo, passos: reply.proposta.passos.length } : null, eventos,
+    recuperacao: { modo: busca.modoBusca, ms: busca.buscaMs, encontrou: busca.encontrou, trechos: busca.trechos.map((t) => ({ id: t.id, titulo: t.titulo, categoria: t.categoriaLabel, oficial: t.oficial, similaridade: t.similaridade, metodo: t.metodo, desatualizado: t.desatualizado })) },
+  });
+});
+
+// Libera a GPU: descarrega o modelo do Mentor (ele volta a carregar na próxima mensagem).
+router.post('/ai/unload', async (req, res) => {
+  const p = getProvider();
+  if (p.id !== 'ollama') return res.status(400).json({ error: 'Só se aplica ao provedor Ollama.' });
+  try {
+    await unloadModel(p.modelo);
+    if (aiConfig().enableRag) await unloadModel(aiConfig().embedModel).catch(() => {});
+    await audit.log({ action: 'admin-ai-unload', userId: req.user.id });
+    res.json({ ok: true, status: await aiStatusFull() });
+  } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+// Reindexa a base de conhecimento (incremental: só os trechos novos ou alterados geram embedding).
+let indexing = false;
+router.post('/ai/index', async (req, res) => {
+  if (indexing) return res.status(409).json({ error: 'Já existe uma indexação em andamento.' });
+  indexing = true;
+  try {
+    const stats = await buildIndex();
+    await audit.log({ action: 'admin-ai-index', userId: req.user.id, novos: stats.novos, total: stats.total });
+    res.json({ ok: true, stats, status: await aiStatusFull() });
+  } catch (err) {
+    res.status(502).json({ error: `Indexação falhou: ${err.message}` });
+  } finally { indexing = false; }
 });
 
 // Status do sistema (serviços e chaves) + métricas de requisições; ?check=1 testa cada serviço de verdade.

@@ -217,3 +217,10 @@ td > .adm-tag:first-child { margin-left: 0; }
 .adm-log-bad code { color: var(--danger); }
 .adm-log-warn code { color: var(--warn); }
 @media (max-width: 640px) { .adm-log { grid-template-columns: auto 1fr; } .adm-log > code, .adm-log > details { grid-column: 1 / -1; } }
+
+/* Estuvia AI */
+.adm-ai-wide { margin-top: 14px; }
+.adm-ai-test { display: grid; gap: 8px; margin-top: 12px; }
+.adm-ai-test textarea { width: 100%; resize: vertical; }
+.adm-ai-test .btn { justify-self: start; }
+.adm-ai-answer { white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, var(--surface-3)); font-size: .9rem; margin: 6px 0; overflow-wrap: anywhere; }

@@ -4,6 +4,11 @@ import { loadAnthropic } from './anthropic-sdk.js';
 import { config } from './config.js';
 import { analytics } from './store.js';
 import { getProvider } from './mentor/providers/index.js';
+import { aiConfig } from './ai/config.js';
+import { metricsSummary } from './ai/metrics.js';
+import { ollamaStatus, hasModel } from './ai/ollama-status.js';
+import { indexInfo } from './ai/rag/vectors.js';
+import { queueState } from './ai/queue.js';
 
 const mask = (v) => (v ? `••••${String(v).slice(-4)}` : null);
 const anthropicKey = () => process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || null;
@@ -86,11 +91,12 @@ export function aiStatus() {
       ativo: provider.disponivel,
       nome: provider.nome,
       modelo: id === 'anthropic' ? (process.env.MENTOR_MODEL || 'claude-opus-5-5') : process.env.MENTOR_MODEL || null,
-      chave: id === 'anthropic' ? mask(anthropicKey()) : id === 'openai-compatible' ? mask(process.env.MENTOR_API_KEY) : null,
-      baseUrl: id === 'openai-compatible' ? process.env.MENTOR_BASE_URL || null : null,
+      chave: id === 'anthropic' ? mask(anthropicKey()) : id !== 'ollama' && id !== 'none' ? mask(process.env.MENTOR_API_KEY) : null,
+      baseUrl: id === 'ollama' ? provider.baseUrl || aiConfig().ollamaBaseUrl : id !== 'anthropic' && id !== 'none' ? provider.baseUrl || process.env.MENTOR_BASE_URL || null : null,
       // Provedor pedido no .env mas não carregado (ex.: chave ausente) → caiu para o Modo Guiado.
       problemaConfig: id !== 'none' && !provider.disponivel ? `MENTOR_PROVIDER=${id}, mas o provedor não carregou (veja a chave/URL no .env).` : null,
       uso: stats.mentor || null,
+      tokens: stats.mentor?.tokens || 0,
     },
     assistente: {
       ativo: config.aiEnabled,
@@ -143,11 +149,43 @@ async function checkOpenAICompatible() {
   }
 }
 
+async function checkOllama() {
+  const model = process.env.MENTOR_MODEL;
+  const st = await ollamaStatus({ fresh: true });
+  if (!st.noAr) return { ok: false, detalhe: `Ollama fora do ar em ${st.baseUrl}: ${st.erro}. Rode npm run ai:start.` };
+  if (!hasModel(st, model)) return { ok: false, latenciaMs: st.latenciaMs, detalhe: `Ollama ${st.versao} no ar, mas o modelo "${model}" não está instalado (ollama pull ${model}).` };
+  const carregado = st.carregados.find((m) => m.nome === model || m.nome === `${model}:latest`);
+  return { ok: true, latenciaMs: st.latenciaMs, detalhe: `Ollama ${st.versao} no ar e modelo ${model} instalado${carregado ? ` (carregado: ${carregado.naGpuPct}% na GPU)` : ' (será carregado na primeira mensagem)'}.` };
+}
+
+/** Status completo da Estuvia AI (painel admin → IA): configuração, servidor de inferência, RAG e métricas. */
+export async function aiStatusFull() {
+  const cfg = aiConfig();
+  const id = (process.env.MENTOR_PROVIDER || 'none').toLowerCase();
+  const usaOllama = id === 'ollama' || cfg.enableRag;
+  return {
+    ...aiStatus(),
+    estuviaAI: {
+      ambiente: cfg.aiEnv,
+      configuracao: {
+        localOnly: cfg.localOnly, rag: cfg.enableRag, memoria: cfg.enableMemory, contextoTokens: cfg.maxContextTokens,
+        concorrencia: cfg.maxConcurrent, esperaFilaMs: cfg.queueWaitMs, maxFerramentas: cfg.maxTools, embeddings: cfg.embedModel,
+        keepAlive: cfg.keepAlive, think: cfg.think, retencaoDias: cfg.retentionDays, desatualizadoDias: cfg.staleDays,
+      },
+      fila: queueState(),
+      metricas: metricsSummary(),
+      indice: indexInfo(),
+      ollama: usaOllama ? await ollamaStatus() : null,
+    },
+  };
+}
+
 // Teste real de conexão (botão "Testar agora" no painel).
 export async function checkAI() {
   const id = (process.env.MENTOR_PROVIDER || 'none').toLowerCase();
   const mentor = id === 'anthropic' ? await checkAnthropic(process.env.MENTOR_MODEL || 'claude-opus-5-5')
-    : id === 'openai-compatible' ? await checkOpenAICompatible()
+    : id === 'ollama' ? await checkOllama()
+    : id !== 'none' ? await checkOpenAICompatible()
       : { ok: null, detalhe: 'Mentor em Modo Guiado (MENTOR_PROVIDER=none): funciona sem IA e sem custo.' };
   const assistente = config.aiEnabled ? await checkAnthropic(config.anthropicModel)
     : { ok: null, detalhe: 'Assistente em modo offline (sem ANTHROPIC_API_KEY): responde pela base local.' };

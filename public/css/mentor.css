@@ -171,3 +171,13 @@
 .mt-video img { width: 112px; height: 63px; object-fit: cover; border-radius: 7px; flex: none; background: var(--surface-3); }
 .mt-video span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mt-video strong { font-size: .84rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Estuvia AI: disponibilidade, processamento em andamento, streaming, ambiente de testes e histórico. */
+.mt-mode.down { background: var(--warn-soft, var(--surface-3)); color: var(--warn, var(--muted)); }
+.mt-status-line { display: block; margin-top: 2px; font-size: .78rem; }
+.mt-status-line:empty { display: none; }
+.mt-stream:empty { display: none; }
+.mt-stream { margin-top: 6px; }
+.mt-env { margin: 0; padding: 4px 14px; color: var(--faint); border-bottom: 1px dashed var(--border, var(--surface-3)); }
+.mt-convs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mt-convs .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }

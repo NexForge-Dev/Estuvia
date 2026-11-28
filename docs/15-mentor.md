@@ -1,5 +1,7 @@
 # 15 — Mentor Estuvia (agente com ferramentas)
 
+> **Estuvia AI (28/11/2026):** o Mentor também roda com um modelo local (Qwen3 no Ollama), RAG com embeddings, guardas de saída, histórico de conversas opcional e observabilidade no admin. Ver [33 — Estuvia AI](33-estuvia-ai.md), [34 — Guia local](34-estuvia-ai-guia-local.md) e [35 — Migração](35-estuvia-ai-migracao.md).
+
 O Mentor não é só um chat: ele **entende, explica, planeja e executa ações autorizadas** usando as mesmas regras do backend da Estuvia. Hoje roda no **Modo Guiado** (sem API paga). O mesmo conjunto de ferramentas fica pronto para um modelo de linguagem quando houver orçamento.
 
 > Ele se apresenta como **"Mentor de IA da Estuvia"** (ou **"Assistente Estuvia — Modo Guiado"**, quando não há modelo conectado). Nunca finge ser uma pessoa nem o fundador.
