@@ -17,7 +17,8 @@ export const PREFETCH = {
   moradia: 'get_housing_options',
   viagem: 'get_travel_plan',
 };
-const PERSONAL = /\b(minh[ao]s?|meus?|my|mis|mi|tenho|tengo|estou|faltam?|falta|pendentes?|proxim\w*|organiz\w*|i have|do i have|consigo)\b/;
+// "quanto preciso?" também é sobre o próprio estudante (sem "meu/minha"): os números dele vêm antes.
+const PERSONAL = /\b(eu|quanto preciso|quanto vou|minh[ao]s?|meus?|my|mis|mi|tenho|tengo|estou|faltam?|falta|pendentes?|proxim\w*|organiz\w*|i have|do i have|consigo)\b/;
 const RULES = /regra|requisit|precis|exig|document|prazo|como (faco|funciona|tiro|peco|preparo|consigo)|o que (e|eh|preciso|devo)|quanto (custa|preciso|dinheiro)|visto|visado|visa\b|\btie\b|\bdua\b|homolog|apostil|tradu|suficiente|quando|need|necesito|requisito/;
 
 /** Ferramentas de leitura a executar antes e se a busca na base deve rodar. */
@@ -28,6 +29,28 @@ export function planPrefetch(mensagem, grupos) {
   const allowed = rules ? ['missoes', 'financas', 'agenda'] : Object.keys(PREFETCH);
   const tools = PERSONAL.test(t) ? grupos.filter((g) => allowed.includes(g)).map((g) => PREFETCH[g]).slice(0, 2) : [];
   return { tools: [...new Set(tools)], grounding: rules || !tools.length };
+}
+
+// ---------- Leitura pronta dos números (modelos pequenos confundem campos de JSON) ----------
+// Caso real: com get_financial_summary cru, o Qwen3 8B leu "orcamento.valor: 6644" (custo estimado) como
+// "você tem €6.644" e inventou um déficit de €556 para quem não registrou dinheiro nenhum.
+const eur = (v) => `€${Math.round(v).toLocaleString('pt-BR')}`;
+export function readableResult(nome, d) {
+  if (nome !== 'get_financial_summary' || !d?.exigenciaVisto) return null;
+  const necessario = Math.max(d.exigenciaVisto.valor || 0, d.orcamento?.valor || 0);
+  const L = [
+    `- Exigência para o visto: ${eur(d.exigenciaVisto.valor)} no total (${d.meses} meses × ${eur(d.exigenciaVisto.ipremMensal)} por mês = 100% do IPREM de ${d.exigenciaVisto.ipremAno}). Ainda NÃO foi confirmado pelo consulado: é uma referência que o estudante deve conferir no consulado.`,
+    `- Custo estimado da estadia: ${eur(d.orcamento?.valor || 0)} (${d.orcamento?.custosInformados ? 'com custos informados pelo estudante' : 'estimativa da Estuvia; o estudante ainda não informou os próprios custos'}). Isto é quanto ele vai GASTAR, não quanto ele TEM.`,
+    d.informouRecursos
+      ? `- Dinheiro que o estudante registrou: ${eur(d.garantidos)} garantido (disponível ou confirmado)${d.naoGarantidos ? ` e ${eur(d.naoGarantidos)} não garantido (prometido ou solicitado, NÃO conta)` : ''}.`
+      : '- Dinheiro que o estudante registrou: NENHUM. Ele ainda não informou quanto tem; não diga que ele tem algum valor.',
+    d.deficit == null
+      ? `- Quanto falta: não dá para calcular até ele informar quanto tem. O alvo é ${eur(necessario)} (o maior entre a exigência do visto e o custo estimado).`
+      : `- Quanto falta: ${eur(d.deficit)} para chegar a ${eur(necessario)}.`,
+    d.mesesAteViagem && d.economiaMensalNecessaria ? `- Para juntar o necessário em ${d.mesesAteViagem} meses até a viagem: cerca de ${eur(d.economiaMensalNecessaria)} por mês.` : null,
+    d.custosIncompletos && d.faltamInformar?.length ? `- Custos ainda não informados pelo estudante: ${d.faltamInformar.join(', ')}.` : null,
+  ].filter(Boolean);
+  return `LEITURA DOS NÚMEROS (calculada pela plataforma; use exatamente estes valores e estes sentidos):\n${L.join('\n')}`;
 }
 
 // "Lembre que…", "guarde na sua memória…", "anota aí…", "remember that…", "recuerda que…"

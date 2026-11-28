@@ -395,6 +395,29 @@ test('resposta vazia do modelo: o estudante recebe a resposta do interpretador, 
   assert.ok(r.data.texto.length > 20);
 });
 
+test('"quanto preciso?": busca as finanças do estudante e entrega os números com sentido explícito', async () => {
+  assert.deepEqual(planPrefetch('quanto eu preciso de dinheiro?', ['financas']).tools, ['get_financial_summary']);
+  const s = await student();
+  chatQueue.push(reply('Você precisa de €7.200 para o visto.'));
+  const r = await say(s, 'quanto preciso para fazer minha viagem?');
+  assert.ok(r.data.ferramentas.some((f) => f.nome === 'get_financial_summary' && f.ok));
+  const sent = lastChat().body.messages.at(-1).content;
+  assert.match(sent, /LEITURA DOS NÚMEROS/);
+  assert.match(sent, /Dinheiro que o estudante registrou: NENHUM/);
+  assert.match(sent, /quanto ele vai GASTAR, não quanto ele TEM/);
+});
+
+test('modelo que ESCREVE o nome da ferramenta em vez de chamar: a plataforma chama, e o nome nunca chega ao estudante', async () => {
+  const s = await student();
+  chatQueue.push(reply('A próxima ação é chamar get_pending_missions para ver suas missões. Quer que eu chame essa ferramenta?'));
+  chatQueue.push(reply('Sua próxima missão é a 1.5.'));
+  const r = await say(s, 'O que eu faço agora?');
+  assert.ok(r.data.ferramentas.some((f) => f.nome === 'get_pending_missions' && f.ok), 'a ferramenta citada foi executada');
+  assert.doesNotMatch(r.data.texto, /get_|ferramenta/);
+  const g = guardOutput('Planeje o orçamento.\n\nA próxima ação é chamar get_financial_summary. Precisa que eu chame essa ferramenta?', { systemPrompt: SYSTEM_PROMPT });
+  assert.equal(g.texto, 'Planeje o orçamento.');
+});
+
 test('memória recusa documento, saúde e dado bancário; o modelo não consegue contornar', async () => {
   assert.equal(sensitiveReason('meu CPF é 123.456.789-09'), 'identificacao');
   assert.equal(sensitiveReason('tenho diagnóstico de ansiedade e tomo medicação'), 'saude');

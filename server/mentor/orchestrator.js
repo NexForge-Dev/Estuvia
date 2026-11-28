@@ -21,7 +21,7 @@ import { selectTools, compactTool, fixInput, toolHints } from '../ai/tool-router
 import { guardOutput, promptOverlap, LEAK_LIMIT, looksLikeInjection, detectLanguage, LANGUAGE_NAME, collectUrls } from '../ai/guard.js';
 import { SOURCES } from '../content/sources.js';
 import { recordGuard } from '../ai/metrics.js';
-import { planPrefetch, memoryRequest } from '../ai/prefetch.js';
+import { planPrefetch, memoryRequest, readableResult } from '../ai/prefetch.js';
 import { searchKnowledge, focusText } from '../ai/rag/search.js';
 import { normalize } from './knowledge.js';
 import { withModelSlot, QueueTimeout } from '../ai/queue.js';
@@ -226,7 +226,9 @@ async function agentReply(provider, user, { mensagem, contexto, historico }, sig
       if (card && cartoes.length < 3) cartoes.push(card);
       const json = JSON.stringify(r.dados).slice(0, 2500);
       vistos.push(json);
-      base += `\n\nDADOS CONSULTADOS AGORA PELA PLATAFORMA (${nome}; use estes valores, não invente outros):\n${json}`;
+      // Números com sentido explícito quando há leitura pronta (finanças); o JSON fica para os demais.
+      const leitura = readableResult(nome, r.dados);
+      base += leitura ? `\n\n${leitura}` : `\n\nDADOS CONSULTADOS AGORA PELA PLATAFORMA (${nome}; use estes valores, não invente outros):\n${json}`;
     }
     if (plano.grounding) {
       emit({ tipo: 'status', texto: 'Consultando a base oficial da Estuvia' });
@@ -260,6 +262,7 @@ async function agentReply(provider, user, { mensagem, contexto, historico }, sig
   let primeiroTextoMs = null;
   let cargaMs = null;
   let etapas = 0;
+  let autoCalled = false;
 
   emit({ tipo: 'status', texto: 'Pensando na sua pergunta' });
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -289,6 +292,21 @@ async function agentReply(provider, user, { mensagem, contexto, historico }, sig
     if (!Array.isArray(res.chamadas)) res.chamadas = [];
     if (res.parada === 'refusal') throw new Error('o modelo recusou a mensagem');
     texto = res.texto || texto;
+    // O modelo ESCREVEU o nome de uma ferramenta de leitura em vez de chamá-la ("a próxima ação é chamar
+    // get_financial_summary… quer que eu chame?"). Uma vez por mensagem, a plataforma faz a chamada por ele
+    // e o laço continua: a próxima resposta já vem com os dados. Escrita nunca é chamada assim.
+    if (!res.chamadas.length && local && !autoCalled) {
+      const citadas = [...new Set((res.texto || '').match(/\b[a-z]+(?:_[a-z]+)+\b/g) || [])]
+        .filter((n) => tools.some((t) => t.name === n) && TOOLS.get(n)?.efeito === 'leitura' && !usadas.some((u) => u.nome === n))
+        .slice(0, 2);
+      if (citadas.length) {
+        autoCalled = true;
+        res.chamadas = citadas.map((nome, i) => ({ id: `auto_${i}`, nome, input: {} }));
+        res.texto = '';
+        texto = '';
+        recordGuard('ferramenta-citada-executada');
+      }
+    }
     if (!res.chamadas.length) break;
     // O texto desta etapa era só um preâmbulo das consultas: a tela descarta e espera a resposta seguinte.
     emit({ tipo: 'etapa', etapa: step + 1 });
@@ -314,7 +332,8 @@ async function agentReply(provider, user, { mensagem, contexto, historico }, sig
         passos.push({ ferramenta: c.nome, input: r.input, preview: r.preview });
         conteudo = { proposta_criada: true, resumo: r.preview.resumo, avisos: r.preview.avisos, importante: 'AINDA NÃO EXECUTADO. O estudante vai ver um botão de confirmação. Não diga que foi feito.' };
       } else {
-        conteudo = r.dados;
+        const leitura = local ? readableResult(c.nome, r.dados) : null;
+        conteudo = leitura ? { leitura, dados: r.dados } : r.dados;
         const card = cardFor(c.nome, r.dados);
         if (card && cartoes.length < 3) cartoes.push(card);
         for (const t of r.dados?.trechos || []) if (t.fonte) fontes.push({ ...t.fonte, revisadoEm: t.atualizadoEm || t.fonte.revisadoEm || null, oficial: t.oficial ?? null, desatualizado: t.desatualizado ?? null });

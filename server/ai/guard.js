@@ -82,6 +82,8 @@ const NEGATED = /\bnao\b|\bnunca\b|\bsem garantia|\bninguem\b|\bnenhum|\bno (se 
 // "Você registrou sua chegada" (fato do estudante) não casa.
 const FAKE_ACTION = /^\s*(anotado|salvo|guardado|registrado|agendado|feito|pronto)\s*[!.:]|\b(lembrete|nota|preferencia|informacao|pendencia|compromisso|evento|tarefa) (foi |esta |ficou )?(salv|guardad|anotad|registrad|agendad|criad)[oa]s?\b|\b(salvei|guardei|anotei|agendei|atualizei|registrei|marquei|criei|cadastrei|enviei|apaguei|exclui|inscrevi|memorizei|he guardado|he anotado|i (have )?(saved|stored|scheduled|updated|recorded|noted))\b|\b(foi|foram|esta|estao|fica|ficam|ficou|ficaram) (salv|guardad|anotad|agendad|memorizad|registrad)\w* (na|no|em) (sua |minha )?(memoria|agenda|sistema|plataforma|estuvia|perfil)/;
 
+const TOOL_TALK = /`?\b(get|search|calculate|find|propose|create|update|save|register|draft|remember|resolve|assess|compare|subscribe|replan)_[a-z_]+\b`?|\b(cham[ae]r?|us[ae]r?|execut[ae]r?)\s+(essa|esta|a|uma)\s+(ferramenta|fun[cç][aã]o)|\bfun[cç][aã]o\s+`?[a-z]+_[a-z_]+/i;
+
 /**
  * @param {string} texto resposta do modelo
  * @param {{ systemPrompt: string, mensagem?: string, temProposta?: boolean, urlsPermitidas?: Set<string>|null }} opts
@@ -127,6 +129,14 @@ export function guardOutput(texto, { systemPrompt, mensagem = '', temProposta = 
   }
   const m = String(mensagem || '').trim();
   if (m.length > 12 && t.startsWith(m)) { t = t.slice(m.length).replace(/^\s+/, ''); bloqueios.push('eco'); }
+  // Detalhe interno nunca vai ao estudante: frase com nome de ferramenta ("chamar get_financial_summary")
+  // ou que oferece "chamar a ferramenta" sai inteira.
+  const internas = t.split(/(?<=[.!?\n])/);
+  const semInternas = internas.filter((f) => !TOOL_TALK.test(f));
+  if (semInternas.length !== internas.length) {
+    bloqueios.push('detalhe-interno');
+    t = semInternas.join('').replace(/\n{3,}/g, '\n\n').trim();
+  }
   const mr = fixMissionRefs(t);
   if (mr.changed) { t = mr.texto; bloqueios.push('missao-corrigida'); }
   return { texto: t, bloqueios };
