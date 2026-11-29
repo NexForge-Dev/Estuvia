@@ -285,6 +285,9 @@ test('guardas: prompt, números de documento, promessa, ação falsa, link inven
   assert.doesNotMatch(g('Seu CPF 123.456.789-09 e passaporte FZ123456.').texto, /123\.456|FZ123456/);
   assert.match(g('Seu visto está garantido!').texto, /Ninguém pode garantir/);
   assert.equal(g('Você tem €2.000 garantidos.').texto, 'Você tem €2.000 garantidos.'); // termo financeiro, não promessa
+  // O aviso substitui a frase inteira, sem partir números com ponto de milhar (eval de 29/11: "€2. Ninguém... .200").
+  assert.equal(g('Você tem €2.200 no total. Com certeza seu visto será aprovado.').texto,
+    'Você tem €2.200 no total. Ninguém pode garantir aprovação, bolsa ou visto: a decisão é da universidade ou do consulado.');
   assert.match(g('Os dados foram salvos na memória da plataforma.').texto, /Ainda não alterei nada/);
   assert.match(g('Lembrete salvo: prefiro tópicos.', { temProposta: true }).texto, /nada muda até você confirmar/);
   assert.equal(g('Você registrou sua chegada em 20/11.').texto, 'Você registrou sua chegada em 20/11.');

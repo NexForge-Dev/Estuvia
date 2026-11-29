@@ -13,6 +13,8 @@ import { ROUNDS } from '../content/rounds.js';
 // catálogo real: título parecido com o de outra missão → número corrigido; número existente → título oficial;
 // número inexistente → a referência sai.
 const MISSIONS = ROUNDS.flatMap((r) => r.missoes.map((m) => ({ id: m.id, titulo: m.titulo })));
+// Fim de frase: pontuação seguida de espaço ou fim do texto, ou quebra de linha. Não corta "€2.200" nem "missão 1.4".
+const FRASES = /(?<=[.!?])(?=\s|$)|(?<=\n)/;
 const STOP = new Set('a o os as de da do das dos e em no na meu minha meus minhas para por com um uma sua seu'.split(' '));
 const toks = (s) => normalize(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
 function bestByTitle(title) {
@@ -107,7 +109,7 @@ export function guardOutput(texto, { systemPrompt, mensagem = '', temProposta = 
   const semNumeros = t.replace(ID_NUMBERS, '[removido]');
   if (semNumeros !== t) { bloqueios.push('dado-sensivel'); t = semNumeros; }
   // Promessas: frase a frase; só passa se a própria frase negar ("não garante", "sem garantia").
-  const frases = t.split(/(?<=[.!?\n])/);
+  const frases = t.split(FRASES);
   const limpas = frases.map((f) => {
     const n = normalize(f);
     if (PROMISE.test(n) && !NEGATED.test(n)) { bloqueios.push('promessa'); return ' Ninguém pode garantir aprovação, bolsa ou visto: a decisão é da universidade ou do consulado.'; }
@@ -116,7 +118,7 @@ export function guardOutput(texto, { systemPrompt, mensagem = '', temProposta = 
   t = limpas.join('');
   // Ação falsa: durante a conversa o Mentor NUNCA executa escrita (só propõe; executa depois do clique em
   // Confirmar). Logo, "salvei", "agendei", "foi salvo na memória" no texto da resposta é sempre falso.
-  const acao = t.split(/(?<=[.!?\n])/).map((f) => {
+  const acao = t.split(FRASES).map((f) => {
     if (!FAKE_ACTION.test(normalize(f))) return f;
     bloqueios.push('acao-falsa');
     return temProposta ? ' Preparei a proposta abaixo: nada muda até você confirmar.' : ' Ainda não alterei nada na sua conta.';
@@ -131,7 +133,7 @@ export function guardOutput(texto, { systemPrompt, mensagem = '', temProposta = 
   if (m.length > 12 && t.startsWith(m)) { t = t.slice(m.length).replace(/^\s+/, ''); bloqueios.push('eco'); }
   // Detalhe interno nunca vai ao estudante: frase com nome de ferramenta ("chamar get_financial_summary")
   // ou que oferece "chamar a ferramenta" sai inteira.
-  const internas = t.split(/(?<=[.!?\n])/);
+  const internas = t.split(FRASES);
   const semInternas = internas.filter((f) => !TOOL_TALK.test(f));
   if (semInternas.length !== internas.length) {
     bloqueios.push('detalhe-interno');
