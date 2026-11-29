@@ -32,6 +32,7 @@ export function wavSeconds(buf) {
     const id = buf.toString('ascii', off, off + 4);
     const size = buf.readUInt32LE(off + 4);
     if (id === 'fmt ') {
+      if (size < 16 || off + 24 > buf.length) return null; // bloco fmt truncado
       if (buf.readUInt16LE(off + 8) !== 1) return null; // só PCM
       channels = buf.readUInt16LE(off + 10); rate = buf.readUInt32LE(off + 12); bits = buf.readUInt16LE(off + 22);
     } else if (id === 'data') { dataLen = Math.min(size, buf.length - off - 8); break; }
