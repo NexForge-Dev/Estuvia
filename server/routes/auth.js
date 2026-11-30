@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { users, audit, newId } from '../store.js';
 import { hashPassword, verifyPassword, needsRehash, issueSession, clearSession, revokeSession, requireAuth, authLimiter, authUserLimiter, dummyHash, clientInfo } from '../security.js';
 import { publicUser } from './me.js';
+import { personalTips } from '../tips.js';
 import { config, supportHint } from '../config.js';
 import { LEGAL_VERSION, MIN_AGE } from '../content/legal.js';
 import { sendEmail, emailEnabled } from '../email.js';
@@ -129,7 +130,7 @@ router.post('/register', authLimiter, async (req, res) => {
   await audit.log({ action: 'register', userId: user.id, ...clientInfo(req) });
   issueSession(res, user);
   rememberDevice(res, user);
-  res.status(201).json({ user: publicUser(user) });
+  res.status(201).json({ user: publicUser(user), tips: personalTips(user) }); // mesmo formato de GET /me
 });
 
 router.post('/login', authLimiter, async (req, res) => {
@@ -180,7 +181,7 @@ router.post('/login', authLimiter, async (req, res) => {
   await audit.log({ action: 'login', userId: user.id, ...clientInfo(req), ...(until ? { durante: 'bloqueio', dispositivo: 'conhecido' } : {}) });
   issueSession(res, user);
   rememberDevice(res, user);
-  res.json({ user: publicUser(user) });
+  res.json({ user: publicUser(user), tips: personalTips(user) }); // mesmo formato de GET /me: o app entra sem pedir /me
 });
 
 router.post('/logout', async (req, res) => {

@@ -3,7 +3,7 @@
 import { h, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
-import { refreshMe, go, state } from '../app.js';
+import { signedIn, go, state } from '../app.js';
 import { languageSwitcher } from '../i18n.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -121,8 +121,7 @@ export function loginView() {
     if (ok.includes(false)) return form.querySelector('[aria-invalid="true"]')?.focus();
     await busy(btn, async () => {
       try {
-        await api.post('/auth/login', { email: email.input.value.trim(), senha: senha.input.value });
-        await refreshMe();
+        signedIn(await api.post('/auth/login', { email: email.input.value.trim(), senha: senha.input.value }));
         toast(`Oi de novo, ${state.me.user.profile.apelido}.`, 'ok');
         go(state.me.user.profile.onboardingConcluido ? '/' : '/jornadas/nova');
       } catch (ex) { showError(err, ex.message); }
@@ -171,8 +170,7 @@ export function registerView(codigo) {
     if (ok.includes(false)) return (form.querySelector('[aria-invalid="true"]') || (aceite.checked ? maior : aceite)).focus();
     await busy(btn, async () => {
       try {
-        await api.post('/auth/register', { nome: n, email: email.input.value.trim(), senha: senha.input.value, aceite: true, maiorIdade: true, ...(convite ? { convite: convite.input.value.trim() } : {}) });
-        await refreshMe();
+        signedIn(await api.post('/auth/register', { nome: n, email: email.input.value.trim(), senha: senha.input.value, aceite: true, maiorIdade: true, ...(convite ? { convite: convite.input.value.trim() } : {}) }));
         toast('Conta criada. Agora vamos montar a sua jornada.', 'ok');
         go('/jornadas/nova');
       } catch (ex) { showError(err, ex.message); }

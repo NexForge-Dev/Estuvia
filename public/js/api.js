@@ -1,12 +1,24 @@
 // Cliente da API. O cabeçalho X-Requested-With é exigido pelo servidor (proteção CSRF).
 
-async function request(method, url, body) {
-  const res = await fetch(`/api${url}`, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+// Pré-carregamento: a tela seguinte pode pedir seus dados antes do clique (passar o mouse, tocar no link).
+// Cada resposta pré-carregada é usada uma vez só, vale por pouco tempo e é descartada a qualquer gravação
+// (POST/PUT/PATCH/DELETE), então nunca mostra algo anterior a uma mudança feita nesta aba.
+const PREFETCH_MS = 15000;
+const warm = new Map(); // url -> { at, promise }
+const mutateHooks = new Set();
+const isMutation = (method, url) => method !== 'GET' && url !== '/track'; // /track só registra uso
+function dropWarm() {
+  warm.clear();
+  for (const fn of mutateHooks) fn();
+}
+function takeWarm(url) {
+  const w = warm.get(url);
+  if (!w) return null;
+  warm.delete(url);
+  return Date.now() - w.at < PREFETCH_MS ? w.promise : null;
+}
+
+async function parse(res) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'Não foi possível concluir. Tente novamente.');
@@ -16,8 +28,40 @@ async function request(method, url, body) {
   return data;
 }
 
+async function request(method, url, body) {
+  const mutation = isMutation(method, url);
+  if (mutation) dropWarm();
+  try {
+    return await parse(await fetch(`/api${url}`, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }));
+  } finally {
+    if (mutation) dropWarm(); // o que foi pedido durante a gravação pode ter lido o estado anterior
+  }
+}
+
 export const api = {
-  get: (url) => request('GET', url),
+  get: (url) => takeWarm(url) || request('GET', url),
+  // Pede agora e guarda para o próximo api.get(url). Erros ficam para quem consumir.
+  prefetch(url) {
+    const w = warm.get(url);
+    if (w && Date.now() - w.at < PREFETCH_MS) return;
+    const promise = request('GET', url);
+    promise.catch(() => {});
+    warm.set(url, { at: Date.now(), promise });
+  },
+  // Avisa quem guarda cópias próprias (ex.: jornadas em app.js) que uma gravação aconteceu.
+  onMutate(fn) { mutateHooks.add(fn); },
+  // Respostas que o js/preboot.js já pediu enquanto os módulos ainda baixavam (GETs da abertura).
+  adopt(url, response) {
+    if (!response) return;
+    const promise = Promise.resolve(response).then(parse);
+    promise.catch(() => {});
+    warm.set(url, { at: Date.now(), promise });
+  },
   post: (url, body = {}) => request('POST', url, body),
   put: (url, body) => request('PUT', url, body),
   patch: (url, body) => request('PATCH', url, body),
