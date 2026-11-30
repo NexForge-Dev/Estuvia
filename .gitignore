@@ -18,3 +18,4 @@ Plantos.txt
 
 # Worktrees temporários dos agentes do Claude Code
 .claude/worktrees/
+e2e-capturas/

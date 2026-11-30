@@ -132,7 +132,7 @@ Estudante (login):
 - `POST /api/radar/opportunities/:id/agenda` — `{ itens: [{ id, data?, inicio?, fim? }] }` (prazo oficial mantém a data)
 - `POST /api/radar/agenda-changes/:linkId` — `{ aceitar }`
 
-Admin (`role: admin` ou `role: radar`, concedido pelo administrador em `#/admin/aluno/:id`; `RADAR_ADMIN_EMAILS` só vale fora de produção): `GET /api/radar/admin`, `POST /sources`, `POST /sources/:id/run`, `PUT /sources/:id/availability`, `POST /reviews/:id`, `POST /calendars`, `POST /corrections`, `POST /republish`, `POST /community/import`, e em desenvolvimento `POST|DELETE /dev/simulate`.
+Admin (`role: admin` ou `role: radar`, concedido pelo administrador em `#/admin/aluno/:id`; `RADAR_ADMIN_EMAILS` só vale fora de produção): `GET /api/radar/admin`, `POST /import` (páginas coletadas fora da Vercel, ver `npm run radar:import`), `POST /sources`, `POST /sources/:id/run`, `PUT /sources/:id/availability`, `POST /reviews/:id`, `POST /calendars`, `GET|POST|DELETE /corrections`, `GET /history`, `GET /revisions/suspeitas`, `POST /revisions/:id/invalidate`, `GET /snapshots/:id/evidencia`, `POST /republish` e `POST /community/import`. (A antiga rota de simulação `/dev/simulate` foi removida.)
 
 ## Integrações (contratos em `server/radar/service.js`)
 
