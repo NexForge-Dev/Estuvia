@@ -153,7 +153,9 @@ function cardFor(name, d) {
 export function recentHistory(historico = []) {
   const msgs = historico.filter((m) => m.content?.trim()).slice(-10);
   const first = msgs.findIndex((m) => m.role === 'user');
-  return (first < 0 ? [] : msgs.slice(first)).map((m) => ({ role: m.role, content: m.content }));
+  // O histórico vem do navegador: mesma limpeza da mensagem atual (caracteres invisíveis/de direção
+  // escondem instruções que o estudante não vê na tela).
+  return (first < 0 ? [] : msgs.slice(first)).map((m) => ({ role: m.role, content: sanitizeInput(m.content) }));
 }
 
 // Modelos locais têm janela pequena: o histórico entra até um orçamento de caracteres (~3 por token),

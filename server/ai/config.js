@@ -9,6 +9,7 @@
 //   AI_MAX_CONTEXT_TOKENS      janela de contexto pedida ao modelo (Ollama: num_ctx)
 //   AI_MAX_CONCURRENT_REQUESTS quantas conversas o modelo atende ao mesmo tempo (fila com espera curta)
 //   AI_QUEUE_WAIT_MS           quanto uma mensagem espera na fila antes de cair no Modo Guiado
+//   AI_MAX_OUTPUT_TOKENS       teto de tokens gerados por chamada (Ollama: num_predict). Resposta enrolada não segura a GPU
 //   AI_MAX_TOOLS               quantas ferramentas vão ao modelo por mensagem (modelos pequenos: menos é melhor)
 //   AI_EMBED_MODEL             modelo de embeddings (Ollama)
 //   AI_INDEX_FILE              arquivo do índice vetorial
@@ -40,6 +41,7 @@ export const aiConfig = () => {
     maxConcurrent: int('AI_MAX_CONCURRENT_REQUESTS', 1, 1, 64),
     queueWaitMs: int('AI_QUEUE_WAIT_MS', 45_000, 0, 600_000),
     maxTools: int('AI_MAX_TOOLS', 10, 3, 64),
+    maxOutputTokens: int('AI_MAX_OUTPUT_TOKENS', 1024, 128, 8192),
     embedModel: env('AI_EMBED_MODEL') || 'qwen3-embedding:0.6b',
     indexFile: env('AI_INDEX_FILE') || path.join(here, '..', '..', 'data', 'ai', 'rag-index.json'),
     staleDays: int('AI_STALE_DAYS', 180, 7, 3650),

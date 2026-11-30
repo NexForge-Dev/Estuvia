@@ -26,14 +26,19 @@ const chunkMap = () => {
 };
 
 /** Embedding da pergunta com cache curto (mesma pergunta em várias etapas do laço). */
+// A chave é o TEXTO da pergunta do estudante: expira em 10 min para não guardar perguntas na memória do
+// servidor por tempo indefinido (o cache só serve para a mesma mensagem e repetições próximas).
+const Q_TTL_MS = 10 * 60_000;
 const qCache = new Map();
 async function queryVector(q, model) {
   const key = `${model}\n${q}`;
+  const now = Date.now();
   const hit = qCache.get(key);
-  if (hit) return hit;
+  if (hit && now - hit.at < Q_TTL_MS) return hit.v;
   const [v] = await embed([q], { model, query: true, timeoutMs: 8000 });
-  qCache.set(key, v);
-  if (qCache.size > 200) qCache.delete(qCache.keys().next().value);
+  qCache.delete(key);
+  qCache.set(key, { v, at: now });
+  for (const [k, e] of qCache) { if (qCache.size <= 200 && now - e.at < Q_TTL_MS) break; qCache.delete(k); }
   return v;
 }
 

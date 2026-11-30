@@ -29,13 +29,19 @@ function release() {
 export async function withModelSlot(fn, { signal, onWait } = {}) {
   const { maxConcurrent, queueWaitMs } = aiConfig();
   const t0 = performance.now();
+  // Estudante já desistiu (aba fechada) antes de chegar aqui: não ocupa vaga nem lugar na fila.
+  if (signal?.aborted) throw signal.reason || new Error('cancelado');
   if (active >= maxConcurrent) {
     onWait?.(waiting.length + 1);
     await new Promise((resolve, reject) => {
-      const entry = { resolve, timer: null };
-      const leave = (err) => { const i = waiting.indexOf(entry); if (i >= 0) waiting.splice(i, 1); reject(err); };
+      // O ouvinte de "abort" sai assim que a espera termina (vaga, desistência ou prazo): sem isso ele
+      // ficava preso ao sinal da mensagem e disparava mais tarde sobre uma entrada que já tinha saído.
+      const onAbort = () => { clearTimeout(entry.timer); leave(signal.reason || new Error('cancelado')); };
+      const done = () => signal?.removeEventListener('abort', onAbort);
+      const entry = { resolve: () => { done(); resolve(); }, timer: null };
+      const leave = (/** @type {unknown} */ err) => { done(); const i = waiting.indexOf(entry); if (i >= 0) waiting.splice(i, 1); reject(err); };
       entry.timer = setTimeout(() => { recordQueue({ esperaMs: performance.now() - t0, desistiu: true }); leave(new QueueTimeout()); }, queueWaitMs);
-      signal?.addEventListener('abort', () => { clearTimeout(entry.timer); leave(signal.reason || new Error('cancelado')); }, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
       waiting.push(entry);
     });
     recordQueue({ esperaMs: performance.now() - t0, desistiu: false });

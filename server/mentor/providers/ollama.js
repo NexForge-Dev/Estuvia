@@ -65,7 +65,7 @@ export function ollamaProvider({ baseUrl, model, fetchImpl = globalThis.fetch } 
             think: cfg.think,
             keep_alive: cfg.keepAlive,
             // Temperatura baixa: respostas sobre regras oficiais precisam ser estáveis, não criativas.
-            options: { num_ctx: cfg.maxContextTokens, temperature: cfg.temperature, top_p: 0.9, use_mmap: cfg.useMmap },
+            options: { num_ctx: cfg.maxContextTokens, num_predict: cfg.maxOutputTokens, temperature: cfg.temperature, top_p: 0.9, use_mmap: cfg.useMmap },
           }),
         });
       } catch (err) {
@@ -85,30 +85,39 @@ export function ollamaProvider({ baseUrl, model, fetchImpl = globalThis.fetch } 
         const dec = new TextDecoder();
         let buf = '';
         let emitted = '';
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          let nl;
-          while ((nl = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, nl).trim();
-            buf = buf.slice(nl + 1);
-            if (!line) continue;
-            let obj;
-            try { obj = JSON.parse(line); } catch { continue; }
-            if (obj.error) throw new Error(`erro do Ollama: ${String(obj.error).slice(0, 160)}`);
-            if (obj.message?.content) {
-              texto += obj.message.content;
-              // Só entrega o que já está fora de um bloco <think>.
-              const visible = stripThink(texto);
-              // Texto antes de um </think> que ainda pode chegar não é entregue: só depois de 200 caracteres
-              // sem raciocínio aberto é que o fluxo começa (modelos com template correto nunca abrem <think>).
-              const pending = /<think>(?![\s\S]*<\/think>)/.test(texto) || (!texto.includes('</think>') && texto.length < 200 && /^\s*(okay|ok,|let me|the user|hmm)/i.test(texto));
-              if (visible.length > emitted.length && !pending) { onDelta(visible.slice(emitted.length)); emitted = visible; }
+        let finished = false;
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) { finished = true; break; }
+            buf += dec.decode(value, { stream: true });
+            // Linha sem fim (servidor com defeito): não deixa o buffer crescer sem limite na memória.
+            if (buf.length > 1_000_000) throw new Error('resposta do Ollama malformada (linha grande demais)');
+            let nl;
+            while ((nl = buf.indexOf('\n')) >= 0) {
+              const line = buf.slice(0, nl).trim();
+              buf = buf.slice(nl + 1);
+              if (!line) continue;
+              let obj;
+              try { obj = JSON.parse(line); } catch { continue; }
+              if (obj.error) throw new Error(`erro do Ollama: ${String(obj.error).slice(0, 160)}`);
+              if (obj.message?.content) {
+                texto += obj.message.content;
+                // Só entrega o que já está fora de um bloco <think>.
+                const visible = stripThink(texto);
+                // Texto antes de um </think> que ainda pode chegar não é entregue: só depois de 200 caracteres
+                // sem raciocínio aberto é que o fluxo começa (modelos com template correto nunca abrem <think>).
+                const pending = /<think>(?![\s\S]*<\/think>)/.test(texto) || (!texto.includes('</think>') && texto.length < 200 && /^\s*(okay|ok,|let me|the user|hmm)/i.test(texto));
+                if (visible.length > emitted.length && !pending) { onDelta(visible.slice(emitted.length)); emitted = visible; }
+              }
+              if (obj.message?.tool_calls) calls.push(...obj.message.tool_calls);
+              if (obj.done) final = obj;
             }
-            if (obj.message?.tool_calls) calls.push(...obj.message.tool_calls);
-            if (obj.done) final = obj;
           }
+        } finally {
+          // Erro no meio do fluxo (obj.error, exceção no onDelta): fecha a conexão com o Ollama. Sem isso o
+          // socket ficava aberto e o modelo continuava gerando para ninguém, segurando a vaga da GPU.
+          if (!finished) await reader.cancel().catch(() => {});
         }
       } else {
         try { final = await res.json(); } catch { throw new Error('resposta do Ollama não é JSON'); }
