@@ -77,10 +77,14 @@ export function workItems(user, today) {
     const pend = (app.tarefas || []).filter((t) => !t.feito);
     if (!pend.length) continue;
     const dias = app.prazo ? Math.ceil((Date.parse(`${app.prazo}T23:59:59Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000) : null;
+    // Edital vencido não vira tarefa urgente nem "prazo em -N dias".
+    if (dias !== null && dias < 0) continue;
+    // O nome da bolsa às vezes já começa com "Bolsa" ("Bolsa Carolina"): não repete a palavra.
+    const nome = /^bolsas?\s/i.test(app.nome) ? app.nome : `Bolsa ${app.nome}`;
     items.push({
-      titulo: `Bolsa ${app.nome} - ${pend[0].texto}`, minutos: 45, categoria: 'financeiro', bolsaId: app.id,
+      titulo: `${nome} - ${pend[0].texto}`, minutos: 45, categoria: 'financeiro', bolsaId: app.id,
       prioridade: dias !== null && dias <= 7 ? 'critica' : dias !== null && dias <= 30 ? 'alta' : 'normal',
-      prazo: app.prazo || null, motivo: app.prazo ? `Prazo do edital em ${dias} dia(s)` : 'Tarefa de candidatura à bolsa', rodada: 9,
+      prazo: app.prazo || null, motivo: dias === 0 ? 'O prazo do edital termina hoje' : app.prazo ? `Prazo do edital em ${dias} dia(s)` : 'Tarefa de candidatura à bolsa', rodada: 9,
     });
   }
   items.sort((a, b) => PRIORITY_ORDER[a.prioridade] - PRIORITY_ORDER[b.prioridade] || (a.prazo || '9999').localeCompare(b.prazo || '9999') || a.rodada - b.rodada);

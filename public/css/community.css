@@ -82,6 +82,7 @@
 
 .cm-title { margin: 0; }
 .cm-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-text.cm-clamp { display: -webkit-box; -webkit-line-clamp: 8; line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 .cm-dead-link { color: var(--danger); text-decoration: line-through; overflow-wrap: anywhere; }
 
 /* Bloco de oportunidade */

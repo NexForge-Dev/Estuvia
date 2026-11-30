@@ -1,7 +1,7 @@
 // Cabeçalho da jornada: destino, curso, datas, progresso geral, contagens e próxima missão.
 import { h } from '../ui.js';
 import { icon, ring } from '../icons.js';
-import { pctLabel, fmtDate, deadlineTag, FoldPanel } from './common.js';
+import { pctLabel, fmtDate, deadlineTag, FoldPanel, programName } from './common.js';
 import { locale } from '../i18n.js';
 
 export function JourneyProgress(j) {
@@ -13,7 +13,7 @@ export function JourneyProgress(j) {
       h('div', { class: 'jh-main' },
         h('p', { class: 'eyebrow' }, 'Minha jornada'),
         h('h1', {}, d.origem, h('span', { class: 'jh-arrow' }, icon('arrow', { size: 26 })), d.universidade?.nome || 'Andaluzia'),
-        h('p', { class: 'jh-course' }, d.programa?.nome || 'Mestrado a definir'),
+        h('p', { class: 'jh-course' }, programName(d.programa?.nome) || 'Mestrado a definir'),
         h('ul', { class: 'jh-facts' },
           h('li', {}, icon('pin', { size: 15 }), `${d.cidade || '-'}, ${d.pais}`),
           h('li', {}, icon('calendar', { size: 15 }), d.anoAcademico ? `Ano acadêmico ${d.anoAcademico}` : 'Ano a definir'),

@@ -7,7 +7,7 @@ import { state, loadJourney, cacheJourney, rerender } from '../app.js';
 import { icon } from '../icons.js';
 import { DeadlinesPanel, FinancePanel, MilestonesPanel } from '../components/JourneyProgress.js';
 import { ArrivalForm } from '../components/MissionGuide.js';
-import { showEvents, FoldPanel } from '../components/common.js';
+import { showEvents, FoldPanel, programName } from '../components/common.js';
 
 const SITU_LABEL = { adjudicacao: 'Resultado da candidatura', matricula: 'Matrícula', visto: 'Visto' };
 
@@ -22,6 +22,14 @@ export function SituationPanel(j, { onSaved } = {}) {
     h('div', { class: 'situ-grid' }, Object.keys(opts).map((campo) => {
       const sel = h('select', { 'aria-label': SITU_LABEL[campo] }, opts[campo].map(([v, l]) => h('option', { value: v, selected: v === j.situacao[campo] }, l)));
       sel.addEventListener('change', async () => {
+        // "Admitido" antes de registrar o envio da candidatura (3.6) costuma ser engano: confirma antes,
+        // porque a admissão libera matrícula e visto.
+        const enviada = j.rodadas?.flatMap((r) => r.missoes).find((m) => m.id === '3.6')?.status === 'concluida' || j.situacao.adjudicacao !== 'nao-enviada';
+        if (campo === 'adjudicacao' && ['admitido', 'admitido-outra-opcao'].includes(sel.value) && !enviada
+          && !window.confirm('Você ainda não registrou o envio da candidatura. Marcar como admitido libera as etapas de matrícula e visto. Você já recebeu a admissão oficial?')) {
+          sel.value = j.situacao[campo];
+          return;
+        }
         try {
           const r = await api.put(`/journeys/${j.id}/situacao`, { campo, valor: sel.value });
           cacheJourney(r.journey);
@@ -107,7 +115,7 @@ export async function journeyView(jid) {
     h('header', { class: 'tm-head' },
       h('small', {}, 'Sua jornada'),
       h('h1', {}, j.destino.universidade?.nome || 'Andaluzia'),
-      h('p', { class: 'muted' }, [j.destino.programa?.nome || 'Mestrado a definir', j.destino.anoAcademico].filter(Boolean).join(' · '))),
+      h('p', { class: 'muted' }, [programName(j.destino.programa?.nome) || 'Mestrado a definir', j.destino.anoAcademico].filter(Boolean).join(' · '))),
     next ? h('a', { class: 'hm-next', href: `#/j/${j.id}/m/${next.id}` },
       h('small', {}, 'Seu próximo passo'), h('strong', {}, next.titulo),
       h('span', { class: 'btn btn-cta btn-lg' }, next.status === 'disponivel' ? 'Começar' : 'Continuar', icon('arrow', { size: 16 }))) : null,

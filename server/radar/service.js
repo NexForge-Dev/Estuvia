@@ -164,11 +164,17 @@ const pendingCalendarChange = (opp) => data().reviews.some((r) => r.status === '
   && ['calendar', 'calendario'].includes(r.proposta?.kind) && r.proposta.parsed?.anoAcademico === opp.anoAcademico
   && (r.proposta.parsed.procedimentoId || opp.procedimentoId) === opp.procedimentoId);
 
-function verification(state, windows, health, opp) {
+function verification(state, windows, health, opp, program = null) {
   const s = health.fonte;
   const base = { fonte: s?.rotuloPublico || 'Distrito Único Andaluz', url: s?.url, ultimaVerificacao: s?.ultimaVerificacaoOk || null, ultimaConsulta: s?.ultimaConsulta || null };
   if (state.estado === 'desatualizado') return { ...base, status: 'desatualizada', texto: `Não foi possível confirmar o estado atual: a última verificação bem-sucedida tem mais de ${STALE_AFTER_HOURS} h.` };
-  if (!windows.length) return { ...base, status: 'nao-confirmada', texto: 'Não foi possível confirmar as datas deste ano acadêmico.' };
+  if (!windows.length) {
+    // Sem datas do calendário, o que está verificado é só a listagem do mestrado: a fonte é a do catálogo
+    // (ex.: masteres.ugr.es), não o DUA.
+    const src = program?.sourceId ? data().sources.find((x) => x.id === program.sourceId) : null;
+    const listing = src ? { fonte: src.rotuloPublico || src.titulo, url: src.url, ultimaVerificacao: program.verificadoEm || src.ultimaVerificacaoOk || null, ultimaConsulta: src.ultimaConsulta || null } : base;
+    return { ...listing, status: 'nao-confirmada', texto: 'Não foi possível confirmar as datas deste ano acadêmico.' };
+  }
   if (windows.some((w) => w.confirmacao !== 'confirmado')) return { ...base, status: 'prevista', texto: 'Previsão institucional, ainda não confirmada em boletim oficial.' };
   // A fonte já mostrou datas diferentes das publicadas aqui (alteração crítica ou conflito em
   // revisão): o dado exibido não pode continuar sendo apresentado como "confirmado".
@@ -222,7 +228,7 @@ function card(opp, { user = null, now = Date.now() } = {}) {
       ? { ofertadas: avail.vagasOfertadas, remanescentes: avail.vagasRemanescentes ?? null, fonte: avail.fonte, data: avail.dataInformacao, aviso: 'Vagas ofertadas não significam vagas disponíveis agora.' }
       : { ofertadas: variantFichas(opp.programId)?.vagas.texto || null, texto: 'Consultar oferta oficial do ciclo correspondente.' },
     candidatura: channel ? { url: channel.url, rotulo: channel.rotulo } : null,
-    verificacao: verification(state, windows, health, opp),
+    verificacao: verification(state, windows, health, opp, p),
     compatibilidade: user ? compatibility(user.profile, p) : null,
     acompanhando: following,
     naJornada: inJourney,

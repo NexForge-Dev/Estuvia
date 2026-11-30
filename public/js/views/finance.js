@@ -4,7 +4,7 @@
 import { h, mount, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
-import { loadJourneys, invalidate, checkAchievements, currentAnchor } from '../app.js';
+import { loadJourneys, invalidate, checkAchievements, currentAnchor, selectedJourneyId, selectJourney, journeyLabel, state } from '../app.js';
 import { fmtDate, pct } from '../components/common.js';
 import { openAssistant } from '../components/AIJourneyAssistant.js';
 
@@ -31,7 +31,7 @@ export async function financeView() {
       h('p', { class: 'muted' }, 'Primeiro crie sua jornada (destino e mestrado). Com ela, a Estuvia estima os custos para você.'),
       h('a', { class: 'btn btn-cta btn-lg', href: '#/jornadas/nova' }, 'Criar minha jornada', icon('arrow', { size: 16 }))));
   }
-  let jid = journeys[0].id;
+  let jid = selectedJourneyId(journeys);
   let d = await api.get(`/finance?journeyId=${jid}`);
   const st = { help: null, novoCenario: false };
   const root = h('div', { class: 'fp' });
@@ -181,11 +181,20 @@ export async function financeView() {
         : h('button', { class: 'guide-secondary', type: 'button', onClick: () => { st.novoCenario = true; draw(); } }, icon('check', { size: 14 }), 'Salvar o cenário atual'));
   }
 
+  // Moeda sugerida nos campos de valor: a do último valor que a pessoa informou; sem nenhum, reais só
+  // para quem mora no Brasil (quem já está na Espanha ou em outro país começa em euros).
+  const contextCurrency = () => {
+    const last = (d.plano.recursos || []).filter((r) => !r.automatico && r.moeda).at(-1);
+    if (last) return last.moeda;
+    const pais = state.me?.user?.profile?.paisResidencia;
+    return !pais || pais === 'Brasil' ? 'BRL' : 'EUR';
+  };
+
   // ---------- Minha situação financeira ----------
   function situation(p) {
     const quick = (d.plano.recursos || []).find((r) => r.origem === 'rapido');
     const val = h('input', { type: 'number', min: 0, step: 100, class: 'guide-input', value: quick ? quick.valor : '', placeholder: 'Ex.: 20000', 'aria-label': 'Quanto dinheiro você já tem', dataset: { key: 'rapido-valor' } });
-    const cur = moneySelect(quick?.moeda || 'BRL', 'rapido-moeda');
+    const cur = moneySelect(quick?.moeda || contextCurrency(), 'rapido-moeda');
     const saveQuick = () => {
       const valor = Number(val.value);
       if (!val.value || !(valor >= 0)) return toast('Informe um valor (pode ser 0).', 'err');
@@ -216,7 +225,7 @@ export async function financeView() {
     const fam = st.help === 'familia';
     const desc = h('input', { class: 'guide-input', maxlength: 100, placeholder: fam ? 'Quem vai ajudar? (ex.: meu pai)' : 'Qual fonte? (ex.: venda do carro)', 'aria-label': 'Descrição' });
     const val = h('input', { type: 'number', min: 0, step: 100, class: 'guide-input', placeholder: 'Valor', 'aria-label': 'Valor' });
-    const cur = moneySelect('BRL');
+    const cur = moneySelect(contextCurrency());
     const status = h('select', { class: 'guide-input', 'aria-label': 'Situação' }, (fam ? [['prometido', 'Prometido, ainda sem documentos'], ['confirmado', 'Já está disponível e documentado']] : [['a-verificar', 'Ainda preciso confirmar'], ['disponivel', 'Já está disponível']]).map(([v, l]) => h('option', { value: v }, l)));
     return h('div', { class: 'fp-helpform' }, h('div', { class: 'fp-money' }, desc), h('div', { class: 'fp-money' }, cur, val), status,
       h('button', { class: 'btn btn-cta', type: 'button', onClick: async () => {
@@ -386,9 +395,9 @@ export async function financeView() {
   function view() {
     const p = d.plano;
     const picker = journeys.length > 1 ? (() => {
-      const s = h('select', { 'aria-label': 'Jornada' }, journeys.map((j) => h('option', { value: j.id, selected: j.id === jid }, `${j.destino.universidade?.sigla || j.destino.universidade?.nome || 'Jornada'} - ${j.destino.programa?.nome || 'mestrado a definir'}`)));
+      const s = h('select', { 'aria-label': 'Jornada' }, journeys.map((j) => h('option', { value: j.id, selected: j.id === jid }, journeyLabel(j))));
       s.addEventListener('change', async () => {
-        jid = s.value;
+        jid = s.value; selectJourney(jid);
         try { d = await api.get(qs('/finance')); draw(); } catch (e) { toast(e.message, 'err'); }
       });
       return s;

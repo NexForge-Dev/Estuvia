@@ -785,6 +785,8 @@ mod.post('/posts/:id/verification', async (req, res) => {
     if (!VERIFICATION_FLOW[from]?.includes(status)) return { erro: [409, `Não é possível passar de "${VERIFICATION[from].label}" para "${VERIFICATION[status].label}".`] };
     if (['rejeitada', 'desatualizada'].includes(status) && nota.length < 5) return { erro: [400, 'Explique o motivo na nota.'] };
     if (status === 'verificada') {
+      // Quem publicou não confere o próprio post: outra pessoa da equipe precisa verificar.
+      if (post.autorId === req.user.id) return { erro: [403, 'Você publicou este post: peça a outra pessoa da moderação para verificar.'] };
       // Um link sozinho não torna nada oficial: a equipe precisa conferir fonte, requisitos e datas.
       if (!checklist?.linkOficial || !checklist.requisitos || !checklist.datas) return { erro: [400, 'Confira link oficial, requisitos e datas antes de verificar.'] };
       const official = post.links.find((l) => l.url === post.oportunidade?.linkOficial) || post.links.find((l) => l.nivel === 'institucional');

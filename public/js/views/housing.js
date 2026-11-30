@@ -5,7 +5,7 @@
 import { h, mount, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
-import { invalidate, checkAchievements, currentAnchor, state } from '../app.js';
+import { invalidate, checkAchievements, currentAnchor, state, loadJourneys, selectedJourneyId, selectJourney, journeyLabel } from '../app.js';
 import { addFile, listFiles, removeFile } from '../localfiles.js';
 import { openAssistant } from '../components/AIJourneyAssistant.js';
 import { fmtDate } from '../components/common.js';
@@ -40,22 +40,36 @@ async function photosOf(id) {
 }
 
 export async function housingView() {
-  let d = await api.get('/living');
+  // As opções de moradia são da pessoa; o destino (cidade, faixas, duração) segue a jornada escolhida.
+  const journeys = await loadJourneys().catch(() => []);
+  let jid = selectedJourneyId(journeys);
+  const withJ = (url) => (jid ? `${url}${url.includes('?') ? '&' : '?'}journeyId=${encodeURIComponent(jid)}` : url);
+  let d = await api.get(withJ('/living'));
   const st = { wizard: false, step: 0, importer: false, selected: new Set(), comparacao: null, detail: null };
   const root = h('div', { class: 'hs' });
   const sheetHost = h('div');
 
   const call = async (method, url, body) => {
-    try { d = { ...d, ...(await api[method](url, body)) }; invalidate(); draw(); checkAchievements(); return d; } catch (e) { toast(e.message, 'err'); return null; }
+    try { d = { ...d, ...(await api[method](withJ(url), body)) }; invalidate(); draw(); checkAchievements(); return d; } catch (e) { toast(e.message, 'err'); return null; }
   };
   const item = (id) => d.housing.find((x) => x.id === id);
   const put = (id, body) => call('put', `/living/housing/${id}`, body).then((r) => { if (r && st.detail === id) openDetail(id); return r; });
+
+  function journeyPicker() {
+    if (journeys.length < 2) return null;
+    const s = h('select', { 'aria-label': 'Jornada' }, journeys.map((j) => h('option', { value: j.id, selected: j.id === jid }, journeyLabel(j))));
+    s.addEventListener('change', async () => {
+      jid = s.value; selectJourney(jid);
+      try { d = await api.get(withJ('/living')); draw(); } catch (e) { toast(e.message, 'err'); }
+    });
+    return h('label', { class: 'row wrap small muted' }, 'Jornada:', s);
+  }
 
   // ---------- Cabeçalho, destino e ações ----------
   function header() {
     const dest = d.destino;
     return h('header', { class: 'hs-head' },
-      h('div', {}, h('h1', {}, 'Meu novo lar'), h('p', { class: 'muted' }, 'Encontre e organize sua moradia no exterior.')),
+      h('div', {}, h('h1', {}, 'Meu novo lar'), h('p', { class: 'muted' }, 'Encontre e organize sua moradia no exterior.'), journeyPicker()),
       h('div', { class: 'hs-dest card' }, h('span', { class: 'hs-dest-ic' }, icon('pin', { size: 18 })),
         dest.cidade
           ? h('div', {}, h('small', {}, 'Seu destino'), h('strong', {}, `${dest.cidade}, ${dest.pais}`), h('span', { class: 'muted small' }, `${dest.universidade?.nome || ''} · estadia de ${dest.meses} meses`))
@@ -210,7 +224,7 @@ export async function housingView() {
   }
 
   async function runCompare() {
-    try { const r = await api.post('/living/compare', { ids: [...st.selected] }); st.comparacao = r.comparacao; invalidate(); draw(); document.getElementById('comparacao')?.scrollIntoView({ behavior: 'smooth' }); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api.post(withJ('/living/compare'), { ids: [...st.selected] }); st.comparacao = r.comparacao; invalidate(); draw(); document.getElementById('comparacao')?.scrollIntoView({ behavior: 'smooth' }); } catch (e) { toast(e.message, 'err'); }
   }
 
   // ---------- Comparação ----------
@@ -274,7 +288,7 @@ export async function housingView() {
     contas.addEventListener('change', () => put(id, { contasIncluidas: contas.checked }));
     const notes = h('textarea', { class: 'guide-input', rows: 4, maxlength: 1500, placeholder: 'O que você combinou, perguntas, impressões…', 'aria-label': 'Minhas anotações' }, x.notas || '');
     let t;
-    notes.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => api.put(`/living/housing/${id}`, { notas: notes.value }).then((r) => { d = { ...d, ...r }; }).catch((e) => toast(e.message, 'err')), 700); });
+    notes.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => api.put(withJ(`/living/housing/${id}`), { notas: notes.value }).then((r) => { d = { ...d, ...r }; }).catch((e) => toast(e.message, 'err')), 700); });
 
     const photos = h('div', { class: 'hs-gallery' });
     const drawPhotos = async () => {
@@ -364,7 +378,7 @@ export async function housingView() {
       h('details', { class: 'guide-more' }, h('summary', {}, icon('mail', { size: 14 }), ' Escrever ao anunciante (em espanhol)'), draft()),
       h('div', { class: 'row wrap' },
         x.status !== 'descartada' ? h('button', { class: 'guide-secondary', type: 'button', onClick: () => put(id, { status: 'descartada' }) }, 'Descartar esta opção') : h('button', { class: 'guide-secondary', type: 'button', onClick: () => put(id, { status: 'quero-conhecer' }) }, 'Recuperar opção'),
-        h('button', { class: 'guide-secondary danger', type: 'button', onClick: async () => { closeSheet(); st.selected.delete(id); await call('del', `/living/housing/${id}`); } }, icon('trash', { size: 13 }), 'Excluir')));
+        h('button', { class: 'guide-secondary danger', type: 'button', onClick: async () => { if (!window.confirm(`Excluir "${x.nome}" do Meu novo lar?`)) return; closeSheet(); st.selected.delete(id); await call('del', `/living/housing/${id}`); } }, icon('trash', { size: 13 }), 'Excluir')));
     openSheet(body, x.nome);
     if (focus === 'seguranca') requestAnimationFrame(() => document.getElementById('hs-seguranca')?.scrollIntoView({ behavior: 'smooth' }));
   }

@@ -159,7 +159,8 @@ export function requireAdmin(req, res, next) {
 }
 
 // Moderação da comunidade: papel "moderador" ou "admin" (ou e-mail em MODERATOR_EMAILS, só fora de produção).
-export const isModerator = (user) => ['moderador', 'admin'].includes(user?.role) || (config.emailRoles && config.moderatorEmails.includes(user?.email));
+// O e-mail só vale enquanto o admin não definiu um papel: "estudante" gravado pelo painel revoga de verdade.
+export const isModerator = (user) => (user?.role ? ['moderador', 'admin'].includes(user.role) : Boolean(config.emailRoles && config.moderatorEmails.includes(user?.email)));
 
 export function requireModerator(req, res, next) {
   if (!isModerator(req.user)) return res.status(403).json({ error: 'Área restrita à moderação.' });

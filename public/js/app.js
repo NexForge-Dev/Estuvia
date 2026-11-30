@@ -84,6 +84,19 @@ export async function loadJourneys() {
   return journeys;
 }
 
+// Jornada escolhida nas telas sem jornada na URL (Financiamento, Viagem, Meu novo lar): a escolha
+// numa delas vale para as outras durante a sessão.
+const JID_KEY = 'estuvia.jornadaAtual';
+export function selectedJourneyId(journeys) {
+  let saved = null;
+  try { saved = sessionStorage.getItem(JID_KEY); } catch { /* armazenamento bloqueado */ }
+  return (journeys || []).find((j) => j.id === saved)?.id || journeys?.[0]?.id || null;
+}
+export function selectJourney(jid) {
+  try { sessionStorage.setItem(JID_KEY, jid); } catch { /* armazenamento bloqueado */ }
+}
+export const journeyLabel = (j) => `${j.destino?.universidade?.sigla || j.destino?.universidade?.nome || 'Jornada'} - ${j.destino?.programa?.nome || 'mestrado a definir'}`;
+
 // O servidor recalcula a progressão ao abrir a jornada; se algo foi desbloqueado por outro módulo
 // (documentos, finanças, perfil), os eventos chegam aqui e viram feedback visual.
 export async function loadJourney(jid, { fresh = false } = {}) {
@@ -186,7 +199,7 @@ const routes = [
   { path: /^\/entrar$/, view: loginView, guestOnly: true },
   { path: /^\/cadastro(?:\/([\w-]{8,64}))?$/, view: registerView, guestOnly: true },
   { path: /^\/esqueci-senha$/, view: forgotPasswordView, guestOnly: true },
-  { path: /^\/redefinir-senha\/([\w-]{20,100})$/, view: resetPasswordView },
+  { path: /^\/redefinir-senha\/([\w-]{20,100})$/, view: resetPasswordView, guestOnly: true },
   { path: /^\/privacidade$/, view: privacyView },
   { path: /^\/termos$/, view: termsView },
   { path: /^\/manual$/, view: manualView, guestOnly: true }, // explica a plataforma a quem ainda não tem conta

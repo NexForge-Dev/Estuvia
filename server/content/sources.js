@@ -38,9 +38,11 @@ export const SOURCES = [
   {
     id: 'O4',
     orgao: 'Universidad de Granada',
-    titulo: 'Catálogo de másteres (Engenharia e Arquitetura)',
-    url: 'https://masteres.ugr.es/ramas/ingenieria-arquitectura',
-    revisadoEm: '2026-11-17',
+    // Catálogo geral (todas as áreas): antes apontava para a página de Engenharia e Arquitetura e aparecia
+    // para alunos de qualquer área. Lido pelo coletor do Radar (fonte ugr-catalogo) em 30/11/2026.
+    titulo: 'Catálogo de másteres oficiais',
+    url: 'https://masteres.ugr.es/informacion/titulaciones',
+    revisadoEm: '2026-11-30',
     tipo: 'oficial',
   },
   {

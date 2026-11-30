@@ -134,7 +134,10 @@ router.put('/quotes/:id', (req, res) => {
   });
 });
 
-router.delete('/quotes/:id', (req, res) => save(req, res, (u) => { u.travel.opcoes = u.travel.opcoes.filter((o) => o.id !== req.params.id); }));
+router.delete('/quotes/:id', (req, res) => {
+  if (!(req.user.travel?.opcoes || []).some((o) => o.id === req.params.id)) return res.status(404).json({ error: 'Cotação não encontrada.' });
+  return save(req, res, (u) => { u.travel.opcoes = u.travel.opcoes.filter((o) => o.id !== req.params.id); });
+});
 
 router.post('/quotes/:id/choose', (req, res) => {
   if (!(req.user.travel?.opcoes || []).some((o) => o.id === req.params.id)) return res.status(404).json({ error: 'Cotação não encontrada.' });

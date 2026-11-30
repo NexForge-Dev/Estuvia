@@ -7,6 +7,7 @@ import { api } from '../api.js';
 import { state, go, invalidate, loadJourneys } from '../app.js';
 import { onLive } from '../live.js';
 import { profileGrade, usesGrade, fmtNota } from '../data/grade.js';
+import { programName } from '../components/common.js';
 
 const fmt = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 const PREF_LABEL = { alta: 'Preferência alta', media: 'Preferência média', baixa: 'Preferência baixa' };
@@ -191,7 +192,7 @@ function opportunityCard(c, redraw) {
     h('div', { class: 'rd-card-body' },
       h('div', { class: 'rd-card-top' }, statusBadge(c), h('span', { class: 'rd-year' }, icon('calendar', { size: 13 }), c.anoAcademico)),
       h('p', { class: 'rd-uni' }, u.nome),
-      h('h3', { class: 'rd-title' }, h('a', { href: `#/oportunidades/${c.id}` }, c.programa.nome)),
+      h('h3', { class: 'rd-title' }, h('a', { href: `#/oportunidades/${c.id}` }, programName(c.programa.nome))),
       h('p', { class: 'rd-place' }, icon('pin', { size: 14 }), `${u.cidade}, ${u.pais}`),
       h('div', { class: 'rd-dates' },
         dateBlock(c.estado === 'abertas' ? 'Aberta desde' : 'Abertura', c.abertura, c.fases.length && !c.abertura ? '-' : 'Aguardando publicação'),
@@ -466,7 +467,7 @@ export async function radarDetailView(id) {
       h('section', { class: `rd-detail-hero rd-card-${o.tom}` },
         h('div', { class: 'rd-card-top' }, statusBadge(o), h('span', { class: 'rd-year' }, icon('calendar', { size: 13 }), `Ano acadêmico ${o.anoAcademico}`)),
         h('p', { class: 'rd-uni' }, `${u.nome} · ${u.cidade}, ${u.pais}`),
-        h('h1', {}, o.programa.nome),
+        h('h1', {}, programName(o.programa.nome)),
         h('p', { class: 'rd-sub' }, o.estadoDescricao),
         chips(o),
         h('div', { class: 'rd-dates' },

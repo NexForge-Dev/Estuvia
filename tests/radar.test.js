@@ -140,6 +140,7 @@ test('critérios 1–6 e 15: pesquisar, ver ano, estado, fonte e falta de dados 
   assert.equal(item.estado, 'nao-anunciado');
   assert.equal(item.verificacao.status, 'nao-confirmada');
   assert.equal(item.verificacao.texto, 'Não foi possível confirmar as datas deste ano acadêmico.');
+  assert.equal(item.verificacao.fonte, 'Universidad de Granada, masteres.ugr.es', 'sem datas, a fonte é a do catálogo do mestrado, não o DUA');
   assert.equal(item.referenciaHistorica.anoAcademico, '2026/2027', 'ano anterior só como referência histórica');
   assert.equal(item.abertura, null);
   assert.equal(list.data.indicadores.abertas, 0);

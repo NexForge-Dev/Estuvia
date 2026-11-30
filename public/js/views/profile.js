@@ -13,7 +13,7 @@ import { GradeCalculator } from '../components/GradeCalculator.js';
 
 const AVATARS = ['🎓', '🚀', '🌍', '📚', '🦉', '🌻', '⚡', '🧉', '🎒', '🐢'];
 const CORES = [['turquesa', 'Turquesa'], ['azul', 'Azul'], ['verde', 'Verde'], ['roxo', 'Roxo'], ['laranja', 'Laranja'], ['rosa', 'Rosa']];
-const NIVEIS = [['nenhum', 'Não falo'], ...['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((n) => [n, n]), ['nativo', 'Nativo'], ['nao-sei', 'Ainda não sei meu nível']];
+const NIVEIS = [['nenhum', 'Não falo'], ...['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((n) => [n, n]), ['nativo', 'Nativo'], ['nao-sei', 'Não sei meu nível']];
 const CERT_NIVEIS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((n) => [n, n]);
 const CERTS = [['nenhum', 'Não tenho certificado'], ['DELE', 'DELE'], ['SIELE', 'SIELE'], ['outro', 'Outro']];
 const NIVEL_LABEL = Object.fromEntries(NIVEIS);

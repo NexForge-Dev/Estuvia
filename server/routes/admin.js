@@ -4,7 +4,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isoDate } from './validators.js';
 import { users, audit, newId } from '../store.js';
-import { requireAuth, requireAdmin, isAdmin, ROLES, authUserLimiter, verifyPassword, clientInfo } from '../security.js';
+import { requireAuth, requireAdmin, isAdmin, isModerator, ROLES, authUserLimiter, verifyPassword, clientInfo } from '../security.js';
+import { isRadarAdmin } from './radar-admin.js';
 import { config } from '../config.js';
 import { emailEnabled, sendEmail } from '../email.js';
 import { RESET_TTL_MS, newResetToken, resetLink } from '../password-reset.js';
@@ -52,7 +53,7 @@ function summary(u) {
     avatar: p.avatar || '🎓',
     createdAt: u.createdAt,
     lastSeenAt: u.lastSeenAt || null,
-    online: ago(u.lastSeenAt) < ONLINE_MS,
+    online: !u.blocked && ago(u.lastSeenAt) < ONLINE_MS,
     modulo: u.currentModule ? moduleLabel(u.currentModule) : null,
     visitas: u.visits || 0,
     diasAtivos: (u.activeDays || []).length,
@@ -62,7 +63,8 @@ function summary(u) {
     documentos: Object.keys(u.documents || {}).length,
     onboarding: !!p.onboardingConcluido,
     admin: isAdmin(u),
-    papel: u.role || 'estudante',
+    // Papel efetivo: o gravado pelo admin ou, fora de produção, o que vem do e-mail no .env.
+    papel: u.role || (isModerator(u) ? 'moderador' : isRadarAdmin(u) ? 'radar' : 'estudante'),
     bloqueado: !!u.blocked,
   };
 }
@@ -92,7 +94,7 @@ router.get('/overview', (req, res) => {
   res.json({
     totais: {
       usuarios: all.length,
-      online: count((u) => ago(u.lastSeenAt) < ONLINE_MS),
+      online: count((u) => !u.blocked && ago(u.lastSeenAt) < ONLINE_MS),
       ativos24h: count((u) => ago(u.lastSeenAt) < DAY),
       ativos7d: count((u) => ago(u.lastSeenAt) < 7 * DAY),
       ativos30d: count((u) => ago(u.lastSeenAt) < 30 * DAY),
@@ -108,7 +110,7 @@ router.get('/overview', (req, res) => {
     dias,
     uso: usageReport(periodo),
     ipsSuspeitos: Object.entries(byIp).filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([ip, tentativas]) => ({ ip, tentativas })),
-    online: all.filter((u) => ago(u.lastSeenAt) < ONLINE_MS).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt)).map(summary),
+    online: all.filter((u) => !u.blocked && ago(u.lastSeenAt) < ONLINE_MS).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt)).map(summary),
     eventos: audit.recent(150).map(withEmail),
   });
 });
@@ -259,7 +261,7 @@ router.post('/users/:id/role', async (req, res) => {
   if (isAdmin(target)) return res.status(400).json({ error: 'O papel do administrador não pode ser alterado por aqui.' });
   const anterior = target.role || 'estudante';
   const user = await users.update(target.id, (u) => {
-    if (parsed.data.papel === 'estudante') delete u.role; else u.role = parsed.data.papel;
+    u.role = parsed.data.papel; // "estudante" fica gravado para também anular o papel vindo do e-mail
     if (anterior !== parsed.data.papel) u.tokenVersion += 1; // a sessão aberta passa a refletir o novo papel
   });
   if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' }); // excluído durante a requisição

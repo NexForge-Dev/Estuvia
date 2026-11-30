@@ -301,13 +301,19 @@ export function docView(doc, ctx, stageId = doc.etapa) {
     return { id, label: m.label, titulo: m.titulo, status: m.status, rota: ctx.jr ? `/j/${ctx.jr.id}/m/${id}` : null, rodada: rodada ? { numero: rodada.numero, titulo: rodada.titulo, sigla: rodada.sigla || null } : null, prepara: doc.prepara === id };
   }).filter(Boolean);
   const cat = categoryById(doc.categoria);
+  // A missão que prepara o documento (ex.: 2.2, diploma para a candidatura) já foi feita e só falta a
+  // apostila, que o órgão pede numa etapa posterior (a UGR, na matrícula): não é mais um alerta da
+  // candidatura, é uma pendência para depois.
+  const apostilaDepois = estado === 'precisa-apostila' && Boolean(doc.prepara) && missoes.some((m) => m.id === doc.prepara && m.status === 'concluida');
+  const rotulo = apostilaDepois ? 'Pronto · apostila pendente' : meta.rotulo;
+  const tom = apostilaDepois ? 'info' : meta.tom;
 
   return {
     id: doc.id, nome: doc.nome, descricao: doc.descricao, icone: doc.icone, acao: doc.acao, etapa: doc.etapa, reutilizado: reused,
     categoria: doc.categoria, categoriaNome: cat?.nome || null,
     exigencia: app.exigencia, classe: app.classe, motivo: app.motivo, fonte: app.fonte,
     status, statusRegistrado: raw, statusLabel: DOC_STATUS_SIMPLE[status],
-    estado, estadoLabel: meta.rotulo, estadoTom: meta.tom, estadoIcone: meta.icone,
+    estado, estadoLabel: rotulo, estadoTom: tom, estadoIcone: meta.icone,
     aguardando: estado === 'aguardando',
     aguardandoDesde: rec.aguardandoDesde || null,
     pronto: READY.has(status), resolvido: DONE.has(status), atencao, alerta: val.alerta || null, aviso: val.aviso || null,

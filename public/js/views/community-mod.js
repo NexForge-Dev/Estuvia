@@ -33,10 +33,13 @@ function VerifyItem(ctx, post, reload) {
   // O fluxo usa o estado gravado (uma verificada vencida ainda está gravada como "verificada").
   const stored = post.verificacao.gravado || post.verificacao.status;
   const err = h('p', { class: 'form-error', hidden: true });
-  const status = h('select', { name: 'status' }, (flow[stored] || []).map((s) => h('option', { value: s }, ctx.meta.verificacao[s].label)));
+  // Quem publicou não verifica o próprio post (o servidor também recusa).
+  const options = (flow[stored] || []).filter((s) => !(post.meu && s === 'verificada'));
+  const status = h('select', { name: 'status' }, options.map((s) => h('option', { value: s }, ctx.meta.verificacao[s].label)));
   const box = (name, label) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name }), h('span', {}, label));
   const form = h('form', { class: 'stack cm-verify-form' },
     h('h4', {}, 'Decisão de verificação'),
+    post.meu ? h('p', { class: 'small muted' }, 'Você publicou este post: a verificação fica com outra pessoa da moderação.') : null,
     h('div', { class: 'stack' },
       box('linkOficial', 'Abri o link e é a página oficial do edital (domínio, órgão e ano corretos).'),
       box('requisitos', 'Os requisitos publicados conferem com o edital.'),

@@ -45,7 +45,7 @@ const optionalEnum = (values) => z.enum(values).optional().or(z.literal(''));
 
 const profileSchema = z.object({
   // Identidade e personalização
-  nome: z.string().trim().min(2).max(60).optional(),
+  nome: z.string().trim().min(2).max(60).refine((s) => !/[\p{Cc}\p{Cf}]/u.test(s), 'O nome tem caracteres inválidos.').optional(),
   apelido: text(30),
   avatar: z.enum(['🎓', '🚀', '🌍', '📚', '🦉', '🌻', '⚡', '🧉', '🎒', '🐢']).optional(),
   cor: z.enum(['turquesa', 'azul', 'verde', 'roxo', 'laranja', 'rosa']).optional(),

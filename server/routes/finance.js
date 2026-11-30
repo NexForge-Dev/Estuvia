@@ -131,7 +131,7 @@ router.delete('/scenarios/:id', async (req, res) => {
 // ---------- Durante a estadia: gasto realizado (previsto × realizado) ----------
 const CATEGORIES = [...new Set(EXPENSE_ITEMS.filter((i) => i.grupo === 'mensal').map((i) => i.categoria))];
 router.post('/spending', async (req, res) => {
-  const parsed = z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido.'), categoria: z.enum(CATEGORIES), valor: money, moeda: moeda.optional() }).strict().safeParse(req.body);
+  const parsed = z.object({ mes: z.string().regex(/^20[2-4]\d-(0[1-9]|1[0-2])$/, 'Mês inválido.'), categoria: z.enum(CATEGORIES), valor: money, moeda: moeda.optional() }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados inválidos.' });
   if ((req.user.finance?.realizado || []).length >= 600) return res.status(409).json({ error: 'Limite de lançamentos atingido.' });
   res.status(201).json(await save(req, (u) => { u.finance.realizado.push({ id: newId(), moeda: 'EUR', ...parsed.data, criadoEm: new Date().toISOString() }); }));

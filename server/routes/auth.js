@@ -19,9 +19,13 @@ const password = z
   .regex(/[A-Za-z]/, 'A senha precisa ter ao menos uma letra.')
   .regex(/[0-9]/, 'A senha precisa ter ao menos um número.');
 
+// E-mail com espaços nas pontas (colado do WhatsApp, autocompletar) é o mesmo e-mail.
+const emailField = z.string().trim().pipe(z.email('E-mail inválido.').max(120));
+
 const registerSchema = z.object({
-  nome: z.string().trim().min(2, 'Diga como podemos te chamar.').max(60),
-  email: z.email('E-mail inválido.').max(120),
+  // Sem caracteres de controle e de formatação (NUL, RLO, zero-width): o nome aparece para a comunidade e o admin.
+  nome: z.string().trim().min(2, 'Diga como podemos te chamar.').max(60).refine((s) => !/[\p{Cc}\p{Cf}]/u.test(s), 'O nome tem caracteres inválidos.'),
+  email: emailField,
   senha: password,
   aceite: z.literal(true, { error: 'É preciso aceitar os termos e a política de privacidade.' }),
   maiorIdade: z.literal(true, { error: `A Estuvia é só para maiores de ${MIN_AGE} anos.` }),
@@ -38,7 +42,7 @@ function validInvite(code) {
 }
 
 const loginSchema = z.object({
-  email: z.email('E-mail inválido.').max(120),
+  email: emailField,
   senha: z.string().min(1).max(128),
 });
 
@@ -217,7 +221,7 @@ const RESET_COOLDOWN_MS = 60 * 1000;
 const RESET_SENT = 'Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira também o spam.';
 
 router.post('/forgot-password', authLimiter, async (req, res) => {
-  const parsed = z.object({ email: z.email('E-mail inválido.').max(120) }).safeParse(req.body);
+  const parsed = z.object({ email: emailField }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: firstError(parsed) });
   // Em produção o link usa só a origem configurada (nunca o Host da requisição, que pode ser forjado).
   const origin = config.allowedOrigin || (config.isProd ? null : `${req.protocol}://${req.get('host')}`);

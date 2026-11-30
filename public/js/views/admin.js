@@ -31,6 +31,16 @@ const EVENT = {
   'admin-logout-user': ['Admin encerrou sessões', 'info'], 'admin-reset-link': ['Admin gerou link de nova senha', 'info'], 'admin-ai-check': ['Admin testou a IA', 'info'], 'admin-status-check': ['Admin verificou o status', 'info'], 'community-moderation': ['Moderação da comunidade', 'info'],
   'community-verification': ['Verificação na comunidade', 'info'], 'community-opportunity-change': ['Oportunidade alterada', 'info'],
   'journey.round-unlocked': ['Rodada desbloqueada', 'ok'], 'requirements.updated': ['Atualizou requisitos', 'info'],
+  'admin-ai-index': ['Admin reindexou a IA', 'info'], 'admin-ai-test': ['Admin testou o Mentor', 'info'], 'admin-ai-unload': ['Admin descarregou o modelo', 'info'],
+  'admin-document-rule': ['Admin alterou regra de documento', 'info'], 'admin-note-added': ['Admin anotou na ficha', 'info'], 'admin-note-removed': ['Admin apagou anotação', 'info'],
+  'admin-student-view': ['Admin abriu a ficha do aluno', 'info'], 'community-group-removed': ['Grupo removido', 'info'],
+  'documents.consent': ['Aceitou guardar documentos', 'ok'], 'documents.consent.revoked': ['Revogou o consentimento de documentos', 'info'],
+  'documents.file.uploaded': ['Enviou arquivo', 'ok'], 'documents.file.deleted': ['Excluiu arquivo', 'info'], 'documents.file.rejected': ['Arquivo recusado', 'bad'],
+  'documents.files.purged': ['Apagou todos os arquivos', 'info'], 'storage.purge-pending': ['Arquivo pendente de remoção no Storage', 'bad'],
+  'journey.prior-progress': ['Declarou progresso anterior', 'info'], 'journey.program-set': ['Definiu o mestrado', 'ok'], 'journey.situacao': ['Registrou situação', 'info'],
+  'login-locked': ['Login bloqueado por tentativas', 'bad'], 'password-reset': ['Redefiniu a senha', 'info'], 'password-reset-requested': ['Pediu nova senha', 'info'],
+  'mentor.conversations-cleared': ['Apagou conversas do Mentor', 'info'], 'mentor.memory-cleared': ['Apagou a memória do Mentor', 'info'],
+  'onboarding.completed': ['Concluiu o onboarding', 'ok'], 'radar.import': ['Importação do Radar', 'info'],
 };
 const eventLabel = (a) => EVENT[a] || [a, 'info'];
 const device = (d) => (d ? `${d.browser} · ${d.os} · ${d.device}` : '-');

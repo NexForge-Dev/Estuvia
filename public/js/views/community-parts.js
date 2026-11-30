@@ -80,6 +80,18 @@ export function linkChip(l) {
     icon(l.nivel === 'institucional' ? 'shield' : 'external', { size: 13 }), l.host, h('small', {}, ` · ${LINK_LABEL[l.nivel]}`));
 }
 
+// Post longo: mostra o começo e um "Ver mais" (antes, 5000 caracteres ocupavam o feed inteiro).
+function longText(p, text) {
+  if (text.length < 700 && text.split('\n').length < 10) return p;
+  p.classList.add('cm-clamp');
+  const btn = h('button', { type: 'button', class: 'cm-link-btn', 'aria-expanded': 'false', onClick: () => {
+    const open = p.classList.toggle('cm-clamp') === false;
+    btn.textContent = open ? 'Ver menos' : 'Ver mais';
+    btn.setAttribute('aria-expanded', String(open));
+  } }, 'Ver mais');
+  return h('div', {}, p, btn);
+}
+
 // Texto com links: URLs viram âncoras seguras; links suspeitos ficam como texto.
 export function postText(text, links) {
   const p = h('p', { class: 'cm-text' });
@@ -192,7 +204,7 @@ export function PostCard(post, ctx) {
   // append nativo escreveria "null": filtra as partes ausentes.
   el.append(...[head, held,
     post.titulo && post.tipo !== 'oportunidade' ? h(detail ? 'h1' : 'h3', { class: 'cm-title' }, post.titulo) : null,
-    op, postText(post.texto, post.links), imgs,
+    op, longText(postText(post.texto, post.links), post.texto), imgs,
     otherLinks.length ? h('div', { class: 'cm-links' }, otherLinks.map(linkChip)) : null,
     sensitive, opActions, actions].filter(Boolean));
   return el;
@@ -243,11 +255,17 @@ async function addToAgenda(post, replace) {
 // Menu "…": editar/excluir (autor) e denunciar (outros).
 function PostMenu(post, ctx, { el }) {
   const panel = h('div', { class: 'cm-menu-panel', hidden: true });
+  // Fecha ao clicar fora ou com Esc (o ouvinte só existe enquanto o menu está aberto).
+  const outside = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !panel.contains(e.target) && e.target !== toggle) close(); };
+  const close = () => { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside, true); document.removeEventListener('keydown', outside); };
   const toggle = h('button', { type: 'button', class: 'cm-action', 'aria-label': 'Mais opções', 'aria-expanded': 'false', onClick: () => {
-    panel.hidden = !panel.hidden;
-    toggle.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) return close();
+    panel.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', outside);
   } }, '⋯');
-  const item = (label, onClick, cls = '') => h('button', { type: 'button', class: `cm-menu-item ${cls}`, onClick: () => { panel.hidden = true; onClick(); } }, label);
+  const item = (label, onClick, cls = '') => h('button', { type: 'button', class: `cm-menu-item ${cls}`, onClick: () => { close(); onClick(); } }, label);
   if (post.meu) {
     panel.append(
       item('Editar', () => ctx.onEdit?.(post)),
@@ -342,6 +360,8 @@ export function Composer({ meta, grupos, initial = null, grupoId = '', missaoId 
   drawPreview();
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', multiple: true, class: 'cm-file' });
   file.addEventListener('change', async () => {
+    const sobra = [...file.files].length - (4 - imagens.length);
+    if (sobra > 0) toast(`Cada publicação aceita até 4 imagens: ${sobra} ficou(aram) de fora.`, 'info');
     for (const f of [...file.files].slice(0, 4 - imagens.length)) {
       if (f.size > 2 * 1024 * 1024) { toast(`${f.name}: máximo 2 MB.`, 'err'); continue; }
       const r = await call('POST', '/community/media', undefined, { raw: f, type: f.type });
