@@ -26,7 +26,10 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$CRON_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "Segredos ESTUVIA_CRON_URL/CRON_SECRET não definidos: nada a fazer."
+            # Continua "verde" (o Vercel Cron diário ainda coleta), mas o aviso aparece no resumo do run:
+            # antes, um "success" sem chamada nenhuma parecia coleta feita.
+            echo "::warning title=Radar sem coleta::Segredos ESTUVIA_CRON_URL/CRON_SECRET não definidos. Nada foi coletado."
+            echo "### Radar: nada foi coletado (faltam os segredos ESTUVIA_CRON_URL e CRON_SECRET)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           curl --fail-with-body -sS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$CRON_URL"
