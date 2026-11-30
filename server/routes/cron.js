@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { runScheduled } from '../radar/scheduler.js';
 import { alertStaleImport } from '../radar/import-health.js';
+import { purgeExpiredMemory } from '../mentor/memory.js';
 
 const router = express.Router();
 // A função da Vercel tem até 60 s (vercel.json); deixa folga para sincronizar e responder.
@@ -27,7 +28,9 @@ router.get('/radar', async (req, res) => {
   const r = await runScheduled({ budgetMs: BUDGET_MS });
   // Coletor do DUA (importação feita fora da Vercel) parado há mais de 24 h: avisa o administrador.
   const coletor = await alertStaleImport().catch((err) => ({ alerta: false, erro: err.message }));
-  res.json({ ok: true, ...r, coletor });
+  // Retenção do Mentor: apaga de fato as conversas e notas vencidas (não só esconde).
+  const memoria = await purgeExpiredMemory().catch((err) => ({ erro: err.message }));
+  res.json({ ok: true, ...r, coletor, memoria });
 });
 
 export default router;

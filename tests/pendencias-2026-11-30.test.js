@@ -161,3 +161,23 @@ test('finanças, viagem e moradia: mês 2099-13, aluguel 0 e exclusão de id ine
   assert.equal((await c('DELETE', '/living/housing/nao-existe')).status, 404);
   assert.equal((await c('DELETE', '/travel/quotes/nao-existe')).status, 404);
 });
+
+// ---------------------------------------------------------------- P1-08 (b): expurgo da memória do Mentor
+
+test('memória do Mentor: conversas e notas resolvidas vencidas são APAGADAS da base, não só escondidas', async () => {
+  const { purgeExpiredMemory } = await import('../server/mentor/memory.js');
+  const { aiConfig } = await import('../server/ai/config.js');
+  const { id } = await account('Joana Lins', 'joana@exemplo.com');
+  const velho = new Date(Date.now() - (aiConfig().retentionDays + 2) * 86_400_000).toISOString();
+  const hoje = new Date().toISOString();
+  await users.update(id, (u) => {
+    u.mentor = { notas: [{ id: 'n1', texto: 'velha', resolvidaEm: velho }, { id: 'n2', texto: 'aberta' }], historico: [], dispensados: {},
+      conversas: [{ id: 'c1', atualizadaEm: velho, mensagens: [] }, { id: 'c2', atualizadaEm: hoje, mensagens: [] }] };
+  });
+  const r = await purgeExpiredMemory();
+  assert.ok(r.contas >= 1 && r.conversas >= 1 && r.notas >= 1, JSON.stringify(r));
+  const m = users.findById(id).mentor;
+  assert.deepEqual(m.conversas.map((c) => c.id), ['c2']);
+  assert.deepEqual(m.notas.map((n) => n.id), ['n2']);
+  assert.equal((await purgeExpiredMemory()).contas, 0, 'segunda passada não tem o que apagar');
+});

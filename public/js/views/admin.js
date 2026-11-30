@@ -39,7 +39,7 @@ const EVENT = {
   'documents.files.purged': ['Apagou todos os arquivos', 'info'], 'storage.purge-pending': ['Arquivo pendente de remoção no Storage', 'bad'],
   'journey.prior-progress': ['Declarou progresso anterior', 'info'], 'journey.program-set': ['Definiu o mestrado', 'ok'], 'journey.situacao': ['Registrou situação', 'info'],
   'login-locked': ['Login bloqueado por tentativas', 'bad'], 'password-reset': ['Redefiniu a senha', 'info'], 'password-reset-requested': ['Pediu nova senha', 'info'],
-  'mentor.conversations-cleared': ['Apagou conversas do Mentor', 'info'], 'mentor.memory-cleared': ['Apagou a memória do Mentor', 'info'],
+  'mentor.conversations-cleared': ['Apagou conversas do Mentor', 'info'], 'mentor.memory-cleared': ['Apagou a memória do Mentor', 'info'], 'mentor.memory-purged': ['Expurgo da memória vencida do Mentor', 'info'],
   'onboarding.completed': ['Concluiu o onboarding', 'ok'], 'radar.import': ['Importação do Radar', 'info'],
 };
 const eventLabel = (a) => EVENT[a] || [a, 'info'];

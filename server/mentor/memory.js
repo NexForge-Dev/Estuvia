@@ -216,3 +216,23 @@ export async function recordAction(userId, { ferramenta, efeito, resumo, resulta
   audit.log({ action: `mentor.${resultado}`, userId, ferramenta, efeito, propostaId: propostaId || null }).catch(() => {});
   return entry;
 }
+
+// ---------- Expurgo (retenção) ----------
+// mentorState() só esconde o que passou da retenção; aqui o dado vencido é APAGADO da base (conversas sem
+// atividade e notas resolvidas há mais de AI_MEMORY_RETENTION_DAYS). Roda no cron diário. Devolve quantos
+// itens saíram, para o log do cron.
+export async function purgeExpiredMemory(now = Date.now()) {
+  const vencido = (u) => (u.mentor?.conversas || []).some((c) => expired(c.atualizadaEm, now))
+    || (u.mentor?.notas || []).some((n) => n.resolvidaEm && expired(n.resolvidaEm, now));
+  let conversas = 0;
+  let notas = 0;
+  const contas = await users.updateWhere(vencido, (u) => {
+    const antes = { c: (u.mentor.conversas || []).length, n: (u.mentor.notas || []).length };
+    u.mentor.conversas = (u.mentor.conversas || []).filter((c) => !expired(c.atualizadaEm, now));
+    u.mentor.notas = (u.mentor.notas || []).filter((n) => !(n.resolvidaEm && expired(n.resolvidaEm, now)));
+    conversas += antes.c - u.mentor.conversas.length;
+    notas += antes.n - u.mentor.notas.length;
+  });
+  if (contas) audit.log({ action: 'mentor.memory-purged', contas, conversas, notas }).catch(() => {});
+  return { contas, conversas, notas };
+}
