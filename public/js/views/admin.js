@@ -31,6 +31,16 @@ const EVENT = {
   'admin-logout-user': ['Admin encerrou sessões', 'info'], 'admin-reset-link': ['Admin gerou link de nova senha', 'info'], 'admin-ai-check': ['Admin testou a IA', 'info'], 'admin-status-check': ['Admin verificou o status', 'info'], 'community-moderation': ['Moderação da comunidade', 'info'],
   'community-verification': ['Verificação na comunidade', 'info'], 'community-opportunity-change': ['Oportunidade alterada', 'info'],
   'journey.round-unlocked': ['Rodada desbloqueada', 'ok'], 'requirements.updated': ['Atualizou requisitos', 'info'],
+  'admin-ai-index': ['Admin reindexou a IA', 'info'], 'admin-ai-test': ['Admin testou o Mentor', 'info'], 'admin-ai-unload': ['Admin descarregou o modelo', 'info'],
+  'admin-document-rule': ['Admin alterou regra de documento', 'info'], 'admin-note-added': ['Admin anotou na ficha', 'info'], 'admin-note-removed': ['Admin apagou anotação', 'info'],
+  'admin-student-view': ['Admin abriu a ficha do aluno', 'info'], 'community-group-removed': ['Grupo removido', 'info'],
+  'documents.consent': ['Aceitou guardar documentos', 'ok'], 'documents.consent.revoked': ['Revogou o consentimento de documentos', 'info'],
+  'documents.file.uploaded': ['Enviou arquivo', 'ok'], 'documents.file.deleted': ['Excluiu arquivo', 'info'], 'documents.file.rejected': ['Arquivo recusado', 'bad'],
+  'documents.files.purged': ['Apagou todos os arquivos', 'info'], 'storage.purge-pending': ['Arquivo pendente de remoção no Storage', 'bad'],
+  'journey.prior-progress': ['Declarou progresso anterior', 'info'], 'journey.program-set': ['Definiu o mestrado', 'ok'], 'journey.situacao': ['Registrou situação', 'info'],
+  'login-locked': ['Login bloqueado por tentativas', 'bad'], 'password-reset': ['Redefiniu a senha', 'info'], 'password-reset-requested': ['Pediu nova senha', 'info'],
+  'mentor.conversations-cleared': ['Apagou conversas do Mentor', 'info'], 'mentor.memory-cleared': ['Apagou a memória do Mentor', 'info'], 'mentor.memory-purged': ['Expurgo da memória vencida do Mentor', 'info'],
+  'onboarding.completed': ['Concluiu o onboarding', 'ok'], 'radar.import': ['Importação do Radar', 'info'],
 };
 const eventLabel = (a) => EVENT[a] || [a, 'info'];
 const device = (d) => (d ? `${d.browser} · ${d.os} · ${d.device}` : '-');
@@ -130,6 +140,72 @@ function aiServiceCard(titulo, s, teste) {
       h('ul', { class: 'small adm-list' }, u.erros.map((e) => h('li', {}, `${fmtDT(e.em)} - ${e.mensagem}`)))) : null);
 }
 
+// ---------- Estuvia AI (modelo local, RAG, métricas) ----------
+const ms = (v) => (v == null ? '-' : v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${v} ms`);
+const mb = (v) => (v == null ? '-' : v >= 1024 ? `${(v / 1024).toFixed(2)} GB` : `${v} MB`);
+
+function estuviaAICard(e, { onRefresh }) {
+  if (!e) return null;
+  const o = e.ollama;
+  const m = e.metricas;
+  const c = e.configuracao;
+  const idx = e.indice;
+  const result = h('div', { class: 'adm-ai-test-out' });
+  const input = h('textarea', { rows: 2, maxlength: 1500, placeholder: 'Pergunta de teste (roda no Mentor com a SUA conta de administrador, nunca na de um estudante)', 'aria-label': 'Pergunta de teste' });
+  const act = (url, label) => async (ev) => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try { const r = await api.post(url); toast(label, 'ok'); onRefresh(r.status); } catch (err) { toast(err.message, 'err'); btn.disabled = false; }
+  };
+  const test = async (ev) => {
+    const btn = ev.currentTarget;
+    const q = input.value.trim();
+    if (q.length < 2) return toast('Escreva uma pergunta de teste.', 'err');
+    btn.disabled = true;
+    mount(result, h('p', { class: 'small muted' }, 'Rodando… (a 1ª mensagem pode levar alguns segundos para carregar o modelo na GPU)'));
+    try {
+      const r = await api.post('/admin/ai/test', { mensagem: q });
+      mount(result,
+        h('p', { class: 'small' }, tag(r.modo === 'ia' ? 'IA' : 'Modo Guiado', r.modo === 'ia' ? 'ok' : 'warn'), ` ${ms(r.ms)} · ${r.provedor}`, r.aviso ? ` · ${r.aviso}` : ''),
+        h('div', { class: 'adm-ai-answer' }, r.texto),
+        dl([
+          ['Ferramentas', r.ferramentas.length ? r.ferramentas.map((f) => `${f.nome}${f.ok ? '' : ' ✗'}`).join(', ') : 'nenhuma'],
+          ['Fontes citadas', r.fontes.length ? r.fontes.map((f) => f.titulo).join(' · ') : 'nenhuma'],
+          ['Recuperação (RAG)', `${r.recuperacao.modo} · ${ms(r.recuperacao.ms)} · ${r.recuperacao.encontrou ? 'encontrou' : 'nada confiável'}`],
+          r.proposta ? ['Proposta', `${r.proposta.titulo} (${r.proposta.passos} passo(s), não executada)`] : null,
+        ]),
+        h('details', {}, h('summary', { class: 'small' }, `Trechos recuperados (${r.recuperacao.trechos.length})`),
+          h('ul', { class: 'small adm-list' }, r.recuperacao.trechos.map((t) => h('li', {}, `${t.titulo} · ${t.categoria}${t.oficial ? ' · oficial' : ''}${t.similaridade != null ? ` · sim ${t.similaridade}` : ''} · ${t.metodo}${t.desatualizado ? ' · DESATUALIZADO' : ''}`)))));
+    } catch (err) { mount(result, h('p', { class: 'small adm-warn-text' }, err.message)); } finally { btn.disabled = false; }
+  };
+  const guardas = Object.entries(m.guardas || {});
+  return h('div', { class: 'adm-ai-card adm-ai-wide' },
+    h('div', { class: 'row wrap adm-detail-head' }, h('h3', {}, 'Estuvia AI'), tag(`ambiente: ${e.ambiente}`, 'muted'),
+      o ? (o.noAr ? tag(`Ollama ${o.versao} no ar`, 'ok') : tag('Ollama fora do ar', 'bad')) : tag('sem servidor local', 'muted')),
+    o && !o.noAr ? h('div', { class: 'adm-alert' }, icon('alert', { size: 16 }), h('span', {}, `${o.erro}. Inicie com npm run ai:start no computador de inferência. Enquanto isso o Mentor responde pelo Modo Guiado.`)) : null,
+    o ? dl([
+      ['Servidor de inferência', `${o.baseUrl}${o.local ? ' (local)' : ''}${o.latenciaMs != null ? ` · ${o.latenciaMs} ms` : ''}`],
+      ['Modelos carregados', o.carregados.length ? o.carregados.map((x) => `${x.nome}: ${mb(x.vramMb)} na GPU + ${mb(x.ramMb)} na RAM (${x.naGpuPct}% GPU, contexto ${x.contexto})`).join(' · ') : 'nenhum (carrega na próxima mensagem)'],
+      ['Instalados', o.instalados.map((x) => `${x.nome} (${mb(x.tamanhoMb)})`).join(', ') || '-'],
+      o.gpu ? ['GPU', `${o.gpu.nome} · VRAM ${o.gpu.vramUsadaMb}/${o.gpu.vramTotalMb} MB · uso ${o.gpu.utilizacaoPct}% · ${o.gpu.temperaturaC} °C`] : ['GPU', 'sem leitura (servidor remoto ou sem nvidia-smi)'],
+    ]) : null,
+    dl([
+      ['Configuração', `contexto ${c.contextoTokens} tokens · ${c.concorrencia} conversa(s) por vez · até ${c.maxFerramentas} ferramentas · RAG ${c.rag ? 'ligado' : 'desligado'} · memória ${c.memoria ? 'disponível' : 'desligada'} · ${c.localOnly ? 'só servidor local' : 'servidor remoto permitido'}`],
+      ['Tempo de resposta', `média ${ms(m.resposta.mediaMs)} · p50 ${ms(m.resposta.p50Ms)} · p95 ${ms(m.resposta.p95Ms)} · ${m.resposta.n} resposta(s)`],
+      ['Primeiro texto (streaming)', `média ${ms(m.primeiroTexto.mediaMs)} · p95 ${ms(m.primeiroTexto.p95Ms)}`],
+      ['Caiu no Modo Guiado', `${m.fallback.n} vez(es)`],
+      ['Recuperação (RAG)', `média ${ms(m.rag.mediaMs)} · p95 ${ms(m.rag.p95Ms)} · híbrida ${m.rag.hibrida} · só palavras ${m.rag.lexica}${m.rag.falhas ? ` · ${m.rag.falhas} falha(s) da busca semântica` : ''}`],
+      ['Fila', `${e.fila.ativas} em andamento, ${e.fila.esperando} esperando · espera média ${ms(m.fila.mediaMs)} · ${m.fila.desistencias} desistência(s)`],
+      ['Guardas acionadas', guardas.length ? guardas.map(([k, v]) => `${k}: ${v}`).join(' · ') : 'nenhuma'],
+      ['Última carga do modelo', ms(m.ultimaCargaModeloMs)],
+      ['Base de conhecimento', idx.existe ? `${idx.trechos} trechos indexados (${idx.modelo}) de ${idx.corpus} · ${idx.pendentes} pendente(s) · indexada ${relTime(idx.atualizadoEm)}` : `sem índice vetorial (${idx.modeloConfigurado}): busca só por palavras`],
+    ]),
+    h('div', { class: 'adm-toolbar' },
+      h('button', { class: 'btn btn-sm', type: 'button', onClick: act('/admin/ai/index', 'Base reindexada.') }, icon('refresh', { size: 14 }), 'Reindexar base'),
+      o?.carregados.length ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onClick: act('/admin/ai/unload', 'Modelo descarregado: GPU livre.') }, 'Liberar GPU (descarregar)') : null),
+    h('div', { class: 'adm-ai-test' }, h('strong', { class: 'small' }, 'Testar a IA'), input, h('button', { class: 'btn btn-sm btn-cta', type: 'button', onClick: test }, 'Enviar pergunta de teste'), result),
+    h('p', { class: 'small muted' }, 'Nenhum texto de conversa é gravado nos logs: o painel guarda só tempos, contagens e erros técnicos.'));
+}
+
 function aiPanel(ia) {
   const box = h('div');
   let teste = null;
@@ -138,12 +214,15 @@ function aiPanel(ia) {
       h('p', { class: 'small muted' }, 'O teste confere a chave e o modelo direto no provedor, sem gastar tokens. Contadores e falhas vêm do uso real dos estudantes.'),
       h('button', { class: 'btn btn-sm', type: 'button', onClick: run }, icon('refresh', { size: 14 }), 'Testar agora')),
     h('div', { class: 'adm-ai-grid' }, aiServiceCard('Mentor', status.mentor, teste?.mentor), aiServiceCard('Assistente (Guia)', status.assistente, teste?.assistente)),
+    estuviaAICard(status.estuviaAI, { onRefresh: (st) => draw(st) }),
     teste ? h('p', { class: 'small muted' }, `Último teste: ${fmtDT(teste.testadoEm)}`) : null);
   async function run(e) {
     e.currentTarget.disabled = true;
     try { const r = await api.post('/admin/ai/check'); teste = r; draw(r.status); } catch (err) { toast(err.message, 'err'); e.currentTarget.disabled = false; }
   }
   draw(ia);
+  // A visão geral traz o status resumido; o completo (Ollama, GPU, RAG) vem de /admin/ai.
+  if (!ia.estuviaAI) api.get('/admin/ai').then(draw).catch(() => {});
   return h('section', { class: 'rd-panel' }, box);
 }
 
@@ -330,11 +409,22 @@ async function overviewPage(root, section) {
   let periodo = 30;
   let todosEventos = false;
   const usersBox = h('div');
+  const PAGE = 50;
+  let limite = PAGE;
 
-  async function drawUsers() {
-    const params = new URLSearchParams({ filtro, ordem, ...(query ? { q: query } : {}) });
-    const { users } = await api.get(`/admin/users?${params}`);
-    mount(usersBox, users.length ? table(['Aluno', 'Último acesso', 'Destino', 'Situação', 'Progresso', 'Alertas'], users.map((u) => h('tr', {
+  // A atualização automática (30 s) mantém o que já foi aberto; filtro, busca ou ordem nova voltam ao começo.
+  async function drawUsers({ reset = false } = {}) {
+    if (reset) limite = PAGE;
+    const params = new URLSearchParams({ filtro, ordem, limite: String(limite), ...(query ? { q: query } : {}) });
+    const { users, total = users.length } = await api.get(`/admin/users?${params}`);
+    const more = total > users.length
+      ? h('div', { class: 'adm-more' },
+        h('small', { class: 'muted' }, `Mostrando ${users.length} de ${total}`),
+        limite < 200
+          ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => { limite = Math.min(200, limite + PAGE); drawUsers().catch((e) => toast(e.message, 'err')); } }, 'Mostrar mais')
+          : h('small', { class: 'muted' }, 'Use a busca ou os filtros para encontrar os demais.'))
+      : null;
+    mount(usersBox, users.length ? h('div', {}, table(['Aluno', 'Último acesso', 'Destino', 'Situação', 'Progresso', 'Alertas'], users.map((u) => h('tr', {
       class: `adm-row ${u.bloqueado ? 'adm-row-blocked' : ''}`,
       onClick: (e) => { if (!e.target.closest('a')) location.hash = `#/admin/aluno/${u.id}`; },
     },
@@ -346,7 +436,7 @@ async function overviewPage(root, section) {
       h('td', {}, u.inscricao ? h('div', { class: 'adm-stack-tags' }, tag(u.inscricao.candidaturaLabel, TONE.candidatura[u.inscricao.candidatura]), tag(`Visto: ${u.inscricao.vistoLabel.toLowerCase()}`, TONE.visto[u.inscricao.visto])) : h('span', { class: 'muted' }, '—')),
       h('td', {}, u.progresso == null ? '—' : h('div', { class: 'adm-prog' }, h('span', {}, `${u.progresso}%`), meter(u.progresso))),
       h('td', {}, u.alertas ? tag(String(u.alertas), u.alertaAlto ? 'bad' : 'warn') : h('span', { class: 'muted' }, '—')),
-    ))) : empty(query || filtro !== 'todos' ? 'Nenhum aluno encontrado com esses filtros.' : 'Nenhum aluno cadastrado ainda.'));
+    ))), more) : empty(query || filtro !== 'todos' ? 'Nenhum aluno encontrado com esses filtros.' : 'Nenhum aluno cadastrado ainda.'));
   }
 
   function studentsContent(o) {
@@ -361,12 +451,12 @@ async function overviewPage(root, section) {
 
     const search = h('input', { type: 'search', class: 'adm-search', placeholder: 'Buscar por nome ou e-mail…', value: query, 'aria-label': 'Buscar aluno' });
     let timer;
-    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value.trim(); drawUsers(); }, 250); });
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value.trim(); drawUsers({ reset: true }); }, 250); });
     const order = h('select', { class: 'adm-select', 'aria-label': 'Ordenar alunos' }, ORDERS.map(([v, l]) => h('option', { value: v, selected: v === ordem }, l)));
-    order.addEventListener('change', () => { ordem = order.value; drawUsers(); });
+    order.addEventListener('change', () => { ordem = order.value; drawUsers({ reset: true }); });
     const chips = h('div', { class: 'adm-chips', role: 'group', 'aria-label': 'Filtrar alunos' }, FILTERS.map(([v, l]) => h('button', {
       type: 'button', class: v === filtro ? 'active' : '', 'aria-pressed': String(v === filtro),
-      onClick: (e) => { filtro = v; chips.querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); drawUsers(); },
+      onClick: (e) => { filtro = v; chips.querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); drawUsers({ reset: true }); },
     }, l)));
     drawUsers().catch((e) => toast(e.message, 'err'));
     return [

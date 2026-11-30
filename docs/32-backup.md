@@ -27,6 +27,21 @@ Se algo falhar, aparece um aviso do Windows. Registro em `backup.log`; último r
 4. Enviar cada pasta de `arquivos` ao bucket privado de mesmo nome.
 5. Apontar o servidor para o projeto novo com a **mesma `DOCUMENTS_KEY`**.
 
+## Ensaio de restauração (P0-03 do relatório de 30/11)
+
+Fazer uma vez antes do beta, depois que o backup diário voltar a rodar (P0-02), e repetir a cada trimestre.
+
+1. Rodar os passos 1 a 4 de **Restaurar** num projeto Supabase descartável (nome `estuvia-ensaio-<data>`, região eu-west-1).
+2. A cópia traz a marcação `ambiente: "production"` (tabela `estuvia_meta`), e o servidor local recusa um banco de produção. No SQL Editor **do projeto descartável** (nunca no de produção): `update estuvia_meta set ambiente = 'development', data = jsonb_set(data, '{ambiente}', '"development"') where id = 'main';`. Confira com `npm run db:env -- status`.
+3. Subir o app local apontando para ele: `.env` com `SUPABASE_URL` e `SUPABASE_SECRET_KEY` do projeto descartável e a mesma `DOCUMENTS_KEY` da produção; `npm start`.
+4. Conferir com uma conta real (com autorização do aluno ou a conta da própria equipe): o login entra, a jornada mostra a mesma rodada e o mesmo progresso da produção, e um documento enviado abre.
+5. Apagar o projeto descartável no mesmo dia: ele tem dados pessoais.
+6. Registrar abaixo.
+
+| Data | Cópia usada | Quem fez | Login | Jornada igual | Documento abre | Tempo total |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
 ## Limites
 
 - A `DOCUMENTS_KEY` **não** está na cópia. Sem ela, os documentos dos alunos não abrem: guarde-a num gerenciador de senhas.

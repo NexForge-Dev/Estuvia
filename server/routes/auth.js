@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { users, audit, newId } from '../store.js';
-import { hashPassword, verifyPassword, needsRehash, issueSession, clearSession, requireAuth, authLimiter, authUserLimiter, dummyHash, clientInfo } from '../security.js';
+import { hashPassword, verifyPassword, needsRehash, issueSession, clearSession, revokeSession, requireAuth, authLimiter, authUserLimiter, dummyHash, clientInfo } from '../security.js';
 import { publicUser } from './me.js';
+import { personalTips } from '../tips.js';
 import { config, supportHint } from '../config.js';
 import { LEGAL_VERSION, MIN_AGE } from '../content/legal.js';
 import { sendEmail, emailEnabled } from '../email.js';
@@ -18,9 +19,13 @@ const password = z
   .regex(/[A-Za-z]/, 'A senha precisa ter ao menos uma letra.')
   .regex(/[0-9]/, 'A senha precisa ter ao menos um número.');
 
+// E-mail com espaços nas pontas (colado do WhatsApp, autocompletar) é o mesmo e-mail.
+const emailField = z.string().trim().pipe(z.email('E-mail inválido.').max(120));
+
 const registerSchema = z.object({
-  nome: z.string().trim().min(2, 'Diga como podemos te chamar.').max(60),
-  email: z.email('E-mail inválido.').max(120),
+  // Sem caracteres de controle e de formatação (NUL, RLO, zero-width): o nome aparece para a comunidade e o admin.
+  nome: z.string().trim().min(2, 'Diga como podemos te chamar.').max(60).refine((s) => !/[\p{Cc}\p{Cf}]/u.test(s), 'O nome tem caracteres inválidos.'),
+  email: emailField,
   senha: password,
   aceite: z.literal(true, { error: 'É preciso aceitar os termos e a política de privacidade.' }),
   maiorIdade: z.literal(true, { error: `A Estuvia é só para maiores de ${MIN_AGE} anos.` }),
@@ -37,7 +42,7 @@ function validInvite(code) {
 }
 
 const loginSchema = z.object({
-  email: z.email('E-mail inválido.').max(120),
+  email: emailField,
   senha: z.string().min(1).max(128),
 });
 
@@ -129,7 +134,7 @@ router.post('/register', authLimiter, async (req, res) => {
   await audit.log({ action: 'register', userId: user.id, ...clientInfo(req) });
   issueSession(res, user);
   rememberDevice(res, user);
-  res.status(201).json({ user: publicUser(user) });
+  res.status(201).json({ user: publicUser(user), tips: personalTips(user) }); // mesmo formato de GET /me
 });
 
 router.post('/login', authLimiter, async (req, res) => {
@@ -180,17 +185,18 @@ router.post('/login', authLimiter, async (req, res) => {
   await audit.log({ action: 'login', userId: user.id, ...clientInfo(req), ...(until ? { durante: 'bloqueio', dispositivo: 'conhecido' } : {}) });
   issueSession(res, user);
   rememberDevice(res, user);
-  res.json({ user: publicUser(user) });
+  res.json({ user: publicUser(user), tips: personalTips(user) }); // mesmo formato de GET /me: o app entra sem pedir /me
 });
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
+  await revokeSession(req);
   clearSession(res);
   res.json({ ok: true });
 });
 
 // Encerra a sessão em todos os dispositivos.
 router.post('/logout-all', requireAuth, async (req, res) => {
-  await users.update(req.user.id, (u) => { u.tokenVersion += 1; });
+  await users.update(req.user.id, (u) => { u.tokenVersion += 1; u.sessoesEncerradas = []; }); // a versão nova já derruba todas
   clearSession(res);
   res.json({ ok: true });
 });
@@ -215,7 +221,7 @@ const RESET_COOLDOWN_MS = 60 * 1000;
 const RESET_SENT = 'Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira também o spam.';
 
 router.post('/forgot-password', authLimiter, async (req, res) => {
-  const parsed = z.object({ email: z.email('E-mail inválido.').max(120) }).safeParse(req.body);
+  const parsed = z.object({ email: emailField }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: firstError(parsed) });
   // Em produção o link usa só a origem configurada (nunca o Host da requisição, que pode ser forjado).
   const origin = config.allowedOrigin || (config.isProd ? null : `${req.protocol}://${req.get('host')}`);

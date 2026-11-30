@@ -7,6 +7,21 @@ export const pct = (v) => `${Math.round((v || 0) * 100)}%`;
 // Rótulo com até 1 casa decimal no padrão brasileiro (ex.: "37,5%").
 export const pctLabel = (v) => `${(Math.round((v || 0) * 1000) / 10).toLocaleString(locale())}%`;
 
+// Nome do mestrado para exibir: o DUA publica a maioria em MAIÚSCULAS ("MATEMÁTICAS"). Só mexe em nomes
+// todos em caixa alta; preposições ficam minúsculas e siglas (TIC, I+D, UGR...) continuam em maiúsculas.
+const MINUSCULAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'para', 'por', 'a', 'al', 'con', 'o', 'u', 'sin', 'sobre', 'entre']);
+const SIGLAS_NOME = new Set(['tic', 'tics', 'ugr', 'uca', 'ual', 'uco', 'uhu', 'uja', 'uma', 'upo', 'us', 'unia', 'dua', 'ue', 'ects', 'sig', 'bim', 'erp', 'rrhh', 'ia', 'ii', 'iii', 'iv', 'mba', 'pyme', 'pymes', 'ods', 'ele']);
+export function programName(nome) {
+  const s = String(nome || '');
+  if (!s || s !== s.toUpperCase() || s === s.toLowerCase()) return s;
+  return s.toLowerCase().split(/(\s+|[-/(),])/).map((w, i) => {
+    if (!/\p{L}/u.test(w)) return w.toUpperCase();
+    if (i > 0 && MINUSCULAS.has(w)) return w;
+    if (SIGLAS_NOME.has(w) || /^[^aeiouáéíóúüy]+$/.test(w) || w.includes('+')) return w.toUpperCase();
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join('');
+}
+
 export function progressBar(value, { label, cls = '' } = {}) {
   const fill = h('span', { class: 'bar-fill' });
   fill.style.width = pct(value);

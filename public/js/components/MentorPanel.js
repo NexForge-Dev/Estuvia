@@ -17,7 +17,9 @@ function ensureStyles() {
 
 // Conversa só na memória da aba (o servidor não grava conversas).
 const conversations = new Map();
-export const resetMentor = () => conversations.clear();
+// Conversa guardada no servidor (histórico opcional): id por jornada, para continuar a mesma conversa.
+const convIds = new Map();
+export const resetMentor = () => { conversations.clear(); convIds.clear(); };
 let info = null; // GET /mentor (modo, ações rápidas, avisos)
 let pending = null;
 
@@ -39,6 +41,47 @@ const eur = (v) => `€ ${Math.round(Number(v) || 0).toLocaleString(locale())}`;
 // A CSP bloqueia o atributo style inline: a largura é aplicada via CSSOM.
 const fill = (attrs, pct) => { const el = h('span', attrs); el.style.width = `${Math.max(0, Math.min(100, pct))}%`; return el; };
 const time = (t) => (t ? `${Number(t.slice(0, 2))}h${t.slice(3) === '00' ? '' : t.slice(3)}` : '');
+
+// ---------------------------------------------------------------------------
+// Voz: grava no navegador e converte para WAV 16 kHz mono (o formato que o whisper.cpp lê direto).
+// ---------------------------------------------------------------------------
+
+async function startRecording({ maxMs, onTick }) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const rec = new MediaRecorder(stream);
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const t0 = Date.now();
+  const tick = setInterval(() => onTick?.(Math.round((Date.now() - t0) / 1000)), 1000);
+  const done = new Promise((resolve, reject) => {
+    rec.onstop = () => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); resolve(new Blob(chunks, { type: rec.mimeType })); };
+    rec.onerror = (e) => { clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); reject(e.error || new Error('Falha na gravação.')); };
+  });
+  rec.start();
+  const limit = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, maxMs);
+  return { done, stop: () => { clearTimeout(limit); if (rec.state !== 'inactive') rec.stop(); } };
+}
+
+async function toWav16k(blob) {
+  const ctx = new AudioContext();
+  let audio;
+  try { audio = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close(); }
+  const rate = 16000;
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * rate)), rate);
+  const src = off.createBufferSource();
+  src.buffer = audio;
+  src.connect(off.destination);
+  src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const view = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); view.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVE');
+  str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  str(36, 'data'); view.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return new Blob([view], { type: 'audio/wav' });
+}
 
 // ---------------------------------------------------------------------------
 // Cartões de resultado
@@ -285,8 +328,39 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
   const log = h('div', { class: 'mt-log', 'aria-live': 'polite' });
   const input = h('textarea', { rows: 1, maxlength: 3000, placeholder: mission ? `Pergunte sobre a Missão ${mission.label}…` : 'Ex.: "Agende para amanhã a tarefa de pedir meu histórico"', 'aria-label': 'Sua mensagem' });
   const sendBtn = h('button', { class: 'btn btn-cta mt-send', type: 'submit', 'aria-label': 'Enviar' }, icon('send', { size: 16 }));
-  const form = h('form', { class: 'mt-form' }, input, sendBtn);
+  // Voz: toque para falar, toque de novo para parar. O texto cai NA CAIXA para revisar; nada é enviado sozinho.
+  const micBtn = h('button', { class: 'icon-btn mt-mic', type: 'button', hidden: true, title: 'Falar (transcrever)', 'aria-label': 'Falar: transcrever minha voz', 'aria-pressed': 'false' }, icon('mic', { size: 18 }));
+  const form = h('form', { class: 'mt-form' }, input, micBtn, sendBtn);
+  let recording = null;
+  micBtn.addEventListener('click', async () => {
+    if (recording) { recording.stop(); return; }
+    const placeholder = input.placeholder;
+    try {
+      recording = await startRecording({ maxMs: (info?.voz?.maxSegundos || 60) * 1000, onTick: (s) => { input.placeholder = `Ouvindo… ${s}s (toque no quadrado para parar)`; } });
+      micBtn.classList.add('rec'); micBtn.setAttribute('aria-pressed', 'true'); micBtn.replaceChildren(icon('stopsq', { size: 16 }));
+      input.placeholder = 'Ouvindo… fale agora';
+      const blob = await recording.done;
+      recording = null;
+      micBtn.classList.remove('rec'); micBtn.setAttribute('aria-pressed', 'false'); micBtn.replaceChildren(icon('mic', { size: 18 }));
+      micBtn.disabled = true; input.placeholder = 'Transcrevendo…';
+      const wav = await toWav16k(blob);
+      const lang = locale().slice(0, 2);
+      const r = await api.audio(`/mentor/transcribe?lang=${['pt', 'es', 'en'].includes(lang) ? lang : 'auto'}`, wav);
+      input.value = input.value.trim() ? `${input.value.trim()} ${r.texto}` : r.texto;
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    } catch (e) {
+      const negado = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+      toast(negado ? 'Permita o uso do microfone no navegador para falar com o Mentor.' : e?.name === 'NotFoundError' ? 'Nenhum microfone encontrado.' : e.message || 'Não consegui gravar.', 'err');
+    } finally {
+      recording?.stop?.(); recording = null;
+      micBtn.disabled = false; micBtn.classList.remove('rec'); micBtn.setAttribute('aria-pressed', 'false'); micBtn.replaceChildren(icon('mic', { size: 18 }));
+      input.placeholder = placeholder;
+    }
+  });
   const quick = h('div', { class: 'mt-quick chips' });
+  const convBtn = h('button', { class: 'icon-btn', type: 'button', hidden: true, title: 'Conversas anteriores', 'aria-label': 'Conversas anteriores', onClick: () => showConversations() }, icon('clock', { size: 17 }));
+  const envLine = h('p', { class: 'mt-env small', hidden: true });
 
   const ui = {
     proposal: null,
@@ -304,7 +378,7 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
   };
 
   const bubble = (role, nodes) => {
-    const el = h('div', { class: `mt-msg ${role}` }, role === 'assistant' ? h('span', { class: 'mt-avatar' }, icon('chat', { size: 14 })) : null, h('div', { class: 'mt-bubble' }, nodes));
+    const el = h('div', { class: `mt-msg ${role}` }, role === 'assistant' ? h('span', { class: 'mt-avatar mt-mark', 'aria-hidden': 'true' }) : null, h('div', { class: 'mt-bubble' }, nodes));
     log.append(el);
     log.scrollTop = log.scrollHeight;
     return el.lastChild;
@@ -318,7 +392,12 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
     ui.proposal = r.proposta || null;
     for (const c of r.cartoes || []) { const el = card(c, ui); if (el) out.append(el); }
     if (r.proposta) out.append(proposalCard(r.proposta, ui));
-    if (r.fontes?.length) out.append(h('div', { class: 'mt-sources small' }, 'Fontes: ', r.fontes.map((f, i) => [i ? ' · ' : '', f.url ? h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, f.titulo || f.orgao) : (f.titulo || f.orgao)])));
+    // Fontes consultadas: nome (link quando houver), data de revisão, selo "oficial" e aviso de fonte antiga.
+    if (r.fontes?.length) out.append(h('div', { class: 'mt-sources small' }, 'Fontes consultadas: ', r.fontes.map((f, i) => [i ? ' · ' : '',
+      f.url ? h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, f.titulo || f.orgao) : (f.titulo || f.orgao),
+      f.revisadoEm ? h('span', { class: 'muted' }, ` (revisada em ${fmt(String(f.revisadoEm).slice(0, 10))})`) : null,
+      f.oficial ? h('span', { class: 'mt-pill o-oficial' }, 'oficial') : null,
+      f.desatualizado ? h('span', { class: 'mt-pill o-declarado', title: 'Fonte revisada há bastante tempo: confirme na fonte oficial.' }, 'confirmar') : null])));
     if (r.sugestoes?.length) out.append(h('div', { class: 'chips mt-sug' }, r.sugestoes.map((s) => h('button', { type: 'button', class: 'chip', onClick: () => ui.act(s) }, s.rotulo))));
     if (r.ferramentas?.length) out.append(h('details', { class: 'mt-trace' }, h('summary', {}, `${r.modo === 'ia' ? 'IA' : 'Modo Guiado'} · ${r.ferramentas.length} consulta(s)`), h('ul', {}, r.ferramentas.map((f) => h('li', {}, `${f.nome} ${f.ok ? '✓' : '✗'}${f.efeito === 'escrita' ? ' (proposta)' : ''}`)))));
     if (save) history.push({ role: 'assistant', content: r.texto || '' });
@@ -329,18 +408,72 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
     const label = rotulo || mensagem;
     if (!label) return;
     bubble('user', richText(label));
-    const typing = bubble('assistant', h('span', { class: 'mt-typing' }, h('i'), h('i'), h('i')));
+    // Indicador de processamento: os três pontos + o que o Mentor está fazendo agora ("Consultando sua agenda").
+    const status = h('small', { class: 'mt-status-line muted' });
+    const live = h('div', { class: 'mt-stream' });
+    const typing = bubble('assistant', [h('span', { class: 'mt-typing' }, h('i'), h('i'), h('i')), status, live]);
     sendBtn.disabled = true;
+    const payload = { ...(acao ? { acao } : { mensagem }), contexto: { journeyId: ctx.journeyId, missaoId: ctx.missaoId, tela: ctx.tela }, historico: history.slice(-10), ...(convIds.get(key) ? { conversaId: convIds.get(key) } : {}) };
     try {
-      const r = await api.post('/mentor/message', { ...(acao ? { acao } : { mensagem }), contexto: { journeyId: ctx.journeyId, missaoId: ctx.missaoId, tela: ctx.tela }, historico: history.slice(-10) });
+      let streamed = '';
+      // Com IA: streaming (texto aparece enquanto é escrito). O que vale no fim é sempre a resposta final.
+      const r = info?.streaming && info.modo === 'ia'
+        ? await api.stream('/mentor/message/stream', payload, (tipo, d) => {
+          if (tipo === 'status' || tipo === 'ferramenta' || tipo === 'fila') status.textContent = `${d.texto}…`;
+          else if (tipo === 'delta') { streamed += d.texto; mount(live, richText(streamed)); log.scrollTop = log.scrollHeight; }
+          else if (tipo === 'etapa' || tipo === 'reset') { streamed = ''; mount(live); }
+        })
+        : await api.post('/mentor/message', payload);
       typing.parentElement.remove();
       history.push({ role: 'user', content: label });
+      if (r.conversaId) convIds.set(key, r.conversaId);
+      if (r.disponibilidade) setAvailability(r.disponibilidade);
       render(r);
     } catch (e) {
       typing.replaceChildren(h('p', {}, e.message));
     } finally {
       sendBtn.disabled = false;
     }
+  }
+
+  // Histórico de conversas (só quando o servidor tem a memória ligada e o estudante aceitou guardar).
+  async function showConversations() {
+    try {
+      const d = await api.get('/mentor/conversations');
+      if (!d.ativa) {
+        return render({ texto: `O histórico de conversas está desligado: hoje o chat fica só nesta aba. Você pode ativar em **O que o Mentor sabe** (as conversas ficam guardadas por até ${d.retencaoDias} dias sem atividade e você apaga quando quiser).`, sugestoes: [{ tipo: 'abrir-memoria', rotulo: 'Abrir O que o Mentor sabe' }] }, false);
+      }
+      const list = h('ul', { class: 'mt-list mt-convs' }, d.conversas.length ? d.conversas.map((c) => h('li', {},
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onClick: () => resume(c.id) }, c.titulo || 'Conversa'),
+        h('small', { class: 'muted' }, ` · ${new Date(c.atualizadaEm).toLocaleDateString(locale())} · ${c.mensagens} mensagens`))) : h('li', { class: 'muted' }, 'Nenhuma conversa guardada ainda.'));
+      const out = bubble('assistant', h('div', { class: 'mt-card' }, h('div', { class: 'mt-card-head' }, icon('clock', { size: 15 }), h('strong', {}, 'Conversas anteriores')), list,
+        h('div', { class: 'mt-actions' }, h('button', { type: 'button', class: 'btn btn-sm', onClick: newConversation }, 'Nova conversa'),
+          d.conversas.length ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onClick: async () => { await api.del('/mentor/conversations'); toast('Histórico apagado.', 'ok'); newConversation(); } }, icon('trash', { size: 13 }), ' Apagar todas') : null)));
+      out.scrollIntoView?.({ block: 'nearest' });
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  async function resume(id) {
+    try {
+      const { conversa } = await api.get(`/mentor/conversations/${id}`);
+      history.length = 0;
+      conversa.mensagens.forEach((m) => history.push({ role: m.role, content: m.content }));
+      convIds.set(key, conversa.id);
+      mount(log);
+      history.forEach((m) => bubble(m.role, richText(m.content)));
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  function newConversation() {
+    history.length = 0;
+    convIds.delete(key);
+    mount(log);
+    if (info) start(info);
+  }
+  function setAvailability(disp) {
+    if (!info || info.modo !== 'ia') return;
+    const down = disp === 'indisponivel';
+    modeBadge.textContent = down ? 'IA indisponível' : 'IA ativa';
+    modeBadge.className = `mt-mode ${down ? 'down' : 'ai'}`;
+    modeBadge.title = down ? 'O modelo de IA não está respondendo agora: as respostas vêm do Modo Guiado, com os seus dados reais.' : 'Respostas da IA, consultando seus dados e a base oficial da Estuvia.';
   }
 
   form.addEventListener('submit', (e) => {
@@ -356,11 +489,12 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
 
   const root = h('section', { class: `mt ${compact ? 'mt-compact' : 'mt-page'}` },
     h('header', { class: 'mt-head' },
-      h('span', { class: 'mt-logo' }, icon('chat', { size: 20 })),
+      h('span', { class: 'mt-logo mt-mark', 'aria-hidden': 'true' }),
       h('div', { class: 'mt-head-text' }, h('div', { class: 'mt-title' }, title, modeBadge), subtitle),
+      convBtn,
       h('button', { class: 'icon-btn', type: 'button', title: 'O que o Mentor sabe', 'aria-label': 'O que o Mentor sabe', onClick: () => ui.act({ tipo: 'abrir-memoria' }) }, icon('user', { size: 17 })),
       compact ? h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar Mentor', onClick: ui.close }, icon('x', { size: 18 })) : null),
-    ctxBar, log, quick, form);
+    envLine, ctxBar, log, quick, form);
 
   const start = (data) => {
     info = data;
@@ -369,11 +503,18 @@ export function MentorPanel({ compact = false, onClose = null } = {}) {
     modeBadge.textContent = guided ? 'Modo Guiado' : 'IA ativa';
     modeBadge.title = guided ? 'Respostas por regras e dados reais da Estuvia, sem IA generativa.' : `Provedor: ${data.provedor}`;
     modeBadge.className = `mt-mode ${guided ? 'guided' : 'ai'}`;
+    setAvailability(data.disponibilidade);
+    // O estudante não precisa saber o modelo: o servidor só manda provedor/modelo no ambiente de testes.
+    envLine.hidden = !data.modelo;
+    if (data.modelo) envLine.textContent = `Ambiente de testes · ${data.provedor || data.provedorId}${data.ambiente ? ` · ${data.ambiente}` : ''}`;
+    convBtn.hidden = !data.memoriaConversas?.disponivel;
+    // Microfone só com o servidor de transcrição no ar e navegador que grava áudio.
+    micBtn.hidden = !(data.voz?.disponivel && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
     mount(quick, data.acoesRapidas.map((q) => h('button', { type: 'button', class: 'chip', onClick: () => send(null, q.rotulo, q.id) }, q.rotulo)));
     if (!history.length) {
       const name = state.me?.user?.profile?.apelido || state.me?.user?.profile?.nome?.split(' ')[0] || '';
       render({
-        texto: `Oi${name ? `, ${name}` : ''}! Eu sou o **${guided ? 'Assistente Estuvia (Modo Guiado)' : 'Mentor Estuvia'}**. ${mission ? `Estou vendo que você está na **Missão ${mission.label} - ${mission.titulo}**. ` : ''}Consulto sua jornada, agenda, documentos e finanças, e faço as ações quando você confirma.\n\nComo posso ajudar?`,
+        texto: `Oi${name ? `, ${name}` : ''}! Eu sou o **${guided ? 'Assistente Estuvia (Modo Guiado)' : 'Mentor de IA da Estuvia'}**. ${mission ? `Estou vendo que você está na **Missão ${mission.label} - ${mission.titulo}**. ` : ''}Consulto sua jornada, agenda, documentos e finanças, e faço as ações quando você confirma.\n\nComo posso ajudar?`,
         cartoes: data.avisos?.length ? [{ tipo: 'avisos', itens: data.avisos.slice(0, 3) }] : [],
       }, false);
     } else {
@@ -409,15 +550,31 @@ export function openMentor(ctx = null) {
   openDrawer();
 }
 
+// No celular o botão flutuante cobre parte do texto: some enquanto a pessoa rola para baixo (lendo)
+// e volta quando ela rola para cima ou chega ao topo.
+let fabWatch = false;
+function watchFabScroll() {
+  if (fabWatch || typeof window === 'undefined') return;
+  fabWatch = true;
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    const away = window.innerWidth <= 960 && y > 80 && y > lastY;
+    if (Math.abs(y - lastY) > 6 || y <= 80) document.body.classList.toggle('fab-away', away);
+    lastY = y;
+  }, { passive: true });
+}
+
 export function mountMentorLauncher() {
   ensureStyles();
+  watchFabScroll();
   const host = document.getElementById('assistant-root');
   if (!host) return;
   // Não aparece no cadastro/login nem durante o onboarding (isFocusPath): o estudante fica no fluxo.
   const show = Boolean(state.me) && !['/assistente', '/mentor'].includes(currentPath()) && !isFocusPath(currentPath());
   if (!show) { closeDrawer(); return mount(host); }
   if (host.querySelector('.mt-fab')) return;
-  mount(host, h('button', { class: 'mt-fab', type: 'button', 'aria-label': 'Abrir Mentor Estuvia', onClick: () => openDrawer() }, icon('chat', { size: 22 }), h('span', {}, 'Mentor')));
+  mount(host, h('button', { class: 'mt-fab', type: 'button', 'aria-label': 'Abrir EstuvIA, o Mentor de IA da Estuvia', onClick: () => openDrawer() }, h('span', { class: 'mt-fab-mark mt-mark', 'aria-hidden': 'true' }), h('span', {}, 'Estuv', h('b', { class: 'mt-ia' }, 'IA'))));
 }
 
 function openDrawer() {
@@ -464,7 +621,12 @@ export async function mentorMemoryView() {
         h('label', {}, sw(d.preferencias.proativo !== false, (v) => api.put('/mentor/preferences', { preferencias: { proativo: v } }).then(load)), ' Receber avisos do Mentor'),
         h('ul', { class: 'mt-switches' }, Object.entries(d.rotulos.tiposAviso).map(([id, rot]) => h('li', {}, h('label', {}, sw(d.preferencias.tiposAviso?.[id] !== false, (v) => api.put('/mentor/preferences', { preferencias: { tiposAviso: { [id]: v } } }).then(load)), ` ${rot}`))))),
       h('section', { class: 'mt-card' }, h('div', { class: 'mt-card-head' }, icon('book', { size: 15 }), h('strong', {}, 'Pendências que pedi para lembrar')),
-        d.notas.length ? h('ul', { class: 'mt-list' }, d.notas.map((n) => h('li', {}, `${n.texto} `, h('small', { class: 'muted' }, n.resolvidaEm ? '(resolvida)' : `(${fmt(n.criadaEm.slice(0, 10))})`), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Apagar', onClick: () => api.del(`/mentor/memory/notes/${n.id}`).then(load) }, icon('trash', { size: 14 }))))) : h('p', { class: 'muted' }, 'Nada guardado.')),
+        d.notas.length ? h('ul', { class: 'mt-list' }, d.notas.map((n) => h('li', {}, d.rotulos.tiposNota?.[n.tipo] ? h('span', { class: 'mt-pill' }, d.rotulos.tiposNota[n.tipo]) : null, ` ${n.texto} `, h('small', { class: 'muted' }, n.resolvidaEm ? '(resolvida)' : `(${fmt(n.criadaEm.slice(0, 10))})`), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Apagar', onClick: () => api.del(`/mentor/memory/notes/${n.id}`).then(load) }, icon('trash', { size: 14 }))))) : h('p', { class: 'muted' }, 'Nada guardado.')),
+      'conversas' in d.rotulos.permissoes ? h('section', { class: 'mt-card' }, h('div', { class: 'mt-card-head' }, icon('chat', { size: 15 }), h('strong', {}, 'Conversas guardadas')),
+        h('p', { class: 'small muted' }, d.permissoes.conversas ? 'Ligue ou desligue em "Acessos do Mentor" acima. Desligar apaga as conversas guardadas.' : 'Desligado: o chat fica só nesta aba do navegador. Ative em "Acessos do Mentor" acima, se quiser continuar conversas depois.'),
+        d.conversasGuardadas?.length ? [h('ul', { class: 'mt-list small' }, d.conversasGuardadas.map((c) => h('li', {}, `${c.titulo || 'Conversa'} `, h('small', { class: 'muted' }, `(${new Date(c.atualizadaEm).toLocaleDateString(locale())}, ${c.mensagens} mensagens)`),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Apagar conversa', onClick: () => api.del(`/mentor/conversations/${c.id}`).then(load) }, icon('trash', { size: 14 }))))),
+        h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onClick: () => api.del('/mentor/conversations').then(() => { toast('Histórico apagado.', 'ok'); load(); }) }, icon('trash', { size: 13 }), ' Limpar histórico')] : null) : null,
       h('section', { class: 'mt-card' }, h('div', { class: 'mt-card-head' }, icon('target', { size: 15 }), h('strong', {}, 'O que o Mentor vê agora (resumo)')), h('pre', { class: 'mt-ctx' }, d.contexto)),
       h('section', { class: 'mt-card' }, h('div', { class: 'mt-card-head' }, icon('clock', { size: 15 }), h('strong', {}, 'Ações do Mentor (registro)')),
         d.historico.length ? h('ul', { class: 'mt-list small' }, d.historico.slice(0, 30).map((x) => h('li', {}, h('strong', {}, new Date(x.em).toLocaleString(locale())), ` · ${x.resultado} · ${x.resumo}`, x.erro ? h('span', { class: 'muted' }, ` (${x.erro})`) : null))) : h('p', { class: 'muted' }, 'Nenhuma ação ainda.')),

@@ -65,7 +65,8 @@ export const dummyHash = () => dummyHashPromise;
 // ---------- Sessão (JWT em cookie httpOnly) ----------
 
 export function issueSession(res, user) {
-  const token = jwt.sign({ sub: user.id, v: user.tokenVersion }, config.jwtSecret, {
+  // sid identifica esta sessão: "Sair" encerra só ela (o token copiado deixa de valer), sem derrubar os outros aparelhos.
+  const token = jwt.sign({ sub: user.id, v: user.tokenVersion, sid: crypto.randomUUID() }, config.jwtSecret, {
     algorithm: 'HS256',
     expiresIn: `${config.sessionHours}h`,
   });
@@ -82,6 +83,24 @@ export function clearSession(res) {
   res.clearCookie(COOKIE, { httpOnly: true, secure: config.isProd, sameSite: 'strict', path: '/' });
 }
 
+// "Sair": invalida no servidor a sessão deste cookie, para que uma cópia do token não continue valendo até expirar.
+// Guarda só o id da sessão até a data em que o token expiraria (depois disso ele já não vale mesmo).
+const MAX_ENCERRADAS = 50;
+export async function revokeSession(req) {
+  const token = req.cookies?.[COOKIE];
+  if (!token) return;
+  let payload;
+  try { payload = /** @type {import('jsonwebtoken').JwtPayload} */ (jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] })); } catch { return; }
+  if (!payload?.sid || !payload.sub || !users.findById(payload.sub)) return;
+  const now = Date.now();
+  const ate = (payload.exp || 0) * 1000;
+  if (ate <= now) return;
+  await users.update(payload.sub, (u) => {
+    const vivas = (u.sessoesEncerradas || []).filter((s) => s.ate > now && s.sid !== payload.sid);
+    u.sessoesEncerradas = [...vivas, { sid: payload.sid, ate }].slice(-MAX_ENCERRADAS);
+  });
+}
+
 export function requireAuth(req, res, next) {
   const token = req.cookies?.[COOKIE];
   if (!token) return res.status(401).json({ error: 'Faça login para continuar.' });
@@ -90,6 +109,7 @@ export function requireAuth(req, res, next) {
     const user = users.findById(payload.sub);
     // tokenVersion permite invalidar todas as sessões (logout geral / troca de senha).
     if (!user || user.tokenVersion !== payload.v) throw new Error('sessão inválida');
+    if (payload.sid && user.sessoesEncerradas?.some((s) => s.sid === payload.sid)) throw new Error('sessão encerrada');
     if (user.blocked) {
       clearSession(res);
       return res.status(403).json({ error: `Sua conta está suspensa. ${supportHint()}` });
@@ -139,7 +159,8 @@ export function requireAdmin(req, res, next) {
 }
 
 // Moderação da comunidade: papel "moderador" ou "admin" (ou e-mail em MODERATOR_EMAILS, só fora de produção).
-export const isModerator = (user) => ['moderador', 'admin'].includes(user?.role) || (config.emailRoles && config.moderatorEmails.includes(user?.email));
+// O e-mail só vale enquanto o admin não definiu um papel: "estudante" gravado pelo painel revoga de verdade.
+export const isModerator = (user) => (user?.role ? ['moderador', 'admin'].includes(user.role) : Boolean(config.emailRoles && config.moderatorEmails.includes(user?.email)));
 
 export function requireModerator(req, res, next) {
   if (!isModerator(req.user)) return res.status(403).json({ error: 'Área restrita à moderação.' });

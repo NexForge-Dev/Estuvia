@@ -1,6 +1,6 @@
 # Estuvia — Documentação completa
 
-> Documento único gerado por `node scripts/build-docs.mjs` a partir do `README.md` e de `docs/*.md` em 2026-11-13. Para alterar, edite os arquivos de origem e gere de novo.
+> Documento único gerado por `node scripts/build-docs.mjs` a partir do `README.md` e de `docs/*.md` em 2026-11-28. Para alterar, edite os arquivos de origem e gere de novo.
 
 ## Índice
 
@@ -17,6 +17,7 @@
   - [06 — Gamificação, progresso e conquistas](#doc-06)
 - [Parte 3 — Módulos](#parte-3)
   - [15 — Mentor Estuvia (agente com ferramentas)](#doc-15)
+  - [33 — Estuvia AI: Mentor com modelo local, RAG, memória e guardas](#doc-33)
   - [07 — Assistente de IA ("Guia")](#doc-07)
   - [16 — Planejador Financeiro Inteligente](#doc-16)
   - [19 — Meu Novo Lar (missões 6.1 e 6.2)](#doc-19)
@@ -35,9 +36,14 @@
   - [25 — Production readiness (audit of 2026-11-09)](#doc-25)
   - [28 — Ambientes DEV × PROD](#doc-28)
   - [29 — Banco de dados (tabelas por entidade)](#doc-29)
+  - [Plano de produção da Estuvia](#doc-30)
+  - [31 — Processo de candidatura por mestrado](#doc-31)
+  - [32 — Backup e restauração](#doc-32)
   - [Auditoria de lançamento — Estuvia](#doc-26)
+  - [34 — Estuvia AI: guia para rodar no seu PC](#doc-34)
+  - [35 — Estuvia AI: migração para servidor dedicado](#doc-35)
 - [Parte 5 — Apresentação e próximos passos](#parte-5)
-  - [09 — Roteiro de apresentação (≈10 min)](#doc-09)
+  - [09 — Roteiro de apresentação (≈ 7 min)](#doc-09)
   - [10 — Próximos passos](#doc-10)
 
 ---
@@ -67,6 +73,8 @@ Create an account → onboarding (6 steps: origin, education, languages, budget,
 **Free integrations (optional):** `YOUTUBE_API_KEY` lists videos/lessons in the Mentor chat and `TRAVELPAYOUTS_TOKEN` turns on flight prices and price alerts; both are free (see `.env.example` and doc 24). Web search (Canal UGR, GDELT, Wikipedia) needs no key.
 
 **AI (optional):** without a key, the Mentor answers in "verified base" mode (quick actions computed from the journey's real data). To enable Claude: `cp .env.example .env`, fill in `ANTHROPIC_API_KEY` and restart.
+
+**Estuvia AI (local, optional):** the Mentor can also run on a local open-source model (Qwen3 8B on Ollama, GPU) with RAG over the Estuvia knowledge base: `npm run ai:start` then `npm run dev:ai` (reads `.env.ai.local`, never used in production). See docs 33 (architecture and evaluation), 34 (local setup) and 35 (moving to a dedicated server).
 
 **Illustrations:** covers and banners are original SVG art (`npm`-free): `node scripts/generate-art.mjs`. To use real photos, save files with the same name in `public/img/`.
 
@@ -148,6 +156,7 @@ tests/
 | [26 — Launch and LGPD audit](#doc-26) | Launch and data-protection audit |
 | [27 — Onboarding](#doc-27) | Field-by-field audit (what each answer feeds), the 6-step flow, validation, saving order, components (Select, Toasts) |
 | [28 — DEV × PROD environments](#doc-28) | Separate Supabase projects, isolation guards, backup, migrations and the manual steps to create production |
+| [30 — Production plan](#doc-30) | Phased plan from the current state to a controlled pilot, with owners, dependencies, evidence and go/no-go criteria |
 | [11 — Opportunity Radar](#doc-11) | Monitoring of official sources |
 | [12 — Community](#doc-12) | Moderated community |
 | [01](#doc-01), [02](#doc-02), [03](#doc-03), [08](#doc-08) | Vision, requirements, architecture and manual for version 0.1 (historical context) |
@@ -291,9 +300,9 @@ Conhece sua jornada, prazos e finanças. Responde curto primeiro e explica os te
 ### Fase 4 — Visto de estudos 🛂
 
 1. **Descubra seu consulado** (pode adiantar): é o consulado espanhol que atende o estado onde você mora. [O7]
-2. **Monte o dossiê** (pode adiantar). As referências oficiais incluem admissão/matrícula, meios econômicos, seguro saúde, documentos pessoais e, quando aplicável, antecedentes criminais e atestado médico. Apostila e tradução **só quando exigidas**. Use a lista do **seu** consulado. [O6][O7]
+2. **Monte o dossiê** (pode adiantar). As referências oficiais incluem admissão/matrícula, meios econômicos, seguro saúde, documentos pessoais, **atestado médico** (exigido em todo pedido feito no consulado) e, quando a estadia passa de seis meses, **antecedentes criminais** (a certidão da Polícia Federal vale 90 dias). Documentos brasileiros vão apostilados e traduzidos conforme a lista do consulado. Use a lista do **seu** consulado. [O6][O7]
 3. **Meios econômicos** (pode adiantar): o valor mínimo segue a norma vigente e é conferido pelo consulado. Nenhum valor "garante" o visto. [O6]
-4. **Agende e solicite** com o dossiê completo.
+4. **Agende e solicite** com o dossiê completo, **pelo menos dois meses antes do início das aulas** (regra oficial; o consulado tem até um mês para responder). [O6][O7]
 5. **Confira o visto** ao receber: nome, número do passaporte, datas e tipo.
 
 ### Fase 5 — Mudança 🧳
@@ -315,7 +324,8 @@ Conhece sua jornada, prazos e finanças. Responde curto primeiro e explica os te
 | 12–9 meses antes | Escolher área e programas, verificar idioma, pedir documentos acadêmicos |
 | 9–6 meses antes | Cadastro DUA, 6 opções, envio na fase correta |
 | 6–3 meses antes | Adjudicações, confirmação, matrícula; iniciar o dossiê do visto |
-| 3–1 mês antes | Pedido de visto, moradia segura, passagem conforme o status do visto |
+| 3–2 meses antes | Pedido de visto (regra oficial: pelo menos 2 meses antes do início dos estudos) |
+| 2–1 mês antes | Moradia segura, passagem conforme o status do visto |
 | 1º mês na Espanha | Universidade, empadronamiento, TIE |
 
 ### Erros mais comuns
@@ -830,6 +840,8 @@ Para criar uma conquista: adicione a entrada no catálogo e a regra com o mesmo 
 
 ## 15 — Mentor Estuvia (agente com ferramentas)
 
+> **Estuvia AI (28/11/2026):** o Mentor também roda com um modelo local (Qwen3 no Ollama), RAG com embeddings, guardas de saída, histórico de conversas opcional e observabilidade no admin. Ver [33 — Estuvia AI](#doc-33), [34 — Guia local](#doc-34) e [35 — Migração](#doc-35).
+
 O Mentor não é só um chat: ele **entende, explica, planeja e executa ações autorizadas** usando as mesmas regras do backend da Estuvia. Hoje roda no **Modo Guiado** (sem API paga). O mesmo conjunto de ferramentas fica pronto para um modelo de linguagem quando houver orçamento.
 
 > Ele se apresenta como **"Mentor de IA da Estuvia"** (ou **"Assistente Estuvia — Modo Guiado"**, quando não há modelo conectado). Nunca finge ser uma pessoa nem o fundador.
@@ -1064,6 +1076,198 @@ Depois de uma ação confirmada, o painel chama `invalidate()` e dispara `padapa
 - Não há e-mail nem push, só avisos dentro da plataforma.
 - O custo de vida por cidade não tem estimativa verificada: o Mentor usa os dados do próprio estudante e diz isso.
 
+<a id="doc-33"></a>
+
+## 33 — Estuvia AI: Mentor com modelo local, RAG, memória e guardas
+
+A Estuvia AI é o **Mentor de IA da Estuvia** rodando com um modelo open-source local (Qwen3 no Ollama), consultando a base da Estuvia (RAG) e os dados do estudante, sempre sob as regras do backend. Não é um chatbot novo: é o Mentor que já existia ([15 — Mentor](#doc-15)), com uma camada de IA local por baixo.
+
+Como rodar no PC: [34 — Guia local](#doc-34). Como levar para um servidor dedicado: [35 — Migração](#doc-35).
+
+> **Produção não muda.** Tudo é ligado por variáveis que só existem no `.env.ai.local` (fora do git, lido só por `npm run dev:ai` e `npm run ai:*`). Sem `MENTOR_PROVIDER`, o Mentor segue no Modo Guiado, como hoje na Vercel.
+
+### 1. Auditoria do que já existia (28/11/2026)
+
+| Pedido | Já existia | O que foi feito |
+|---|---|---|
+| Camada de provedores (Anthropic, OpenAI, Ollama, LM Studio, vLLM) | `server/mentor/providers/`: `anthropic`, `openai-compatible` | Provedor **`ollama` nativo** (`/api/chat`) e aliases `openai`, `lmstudio`, `vllm`. O `/v1` do Ollama não aceita `num_ctx`, `keep_alive` nem `think` |
+| Agente com ferramentas, confirmação de escrita e auditoria | 34 ferramentas (`server/mentor/tools/`), propostas de uso único (`actions.js`), `recordAction` + `audit` | Reaproveitado sem mudança. Modelos locais recebem só as ferramentas relevantes (seção 4) |
+| Contexto do estudante com permissões | `context.js` (mínimo, sem e-mail nem documentos) | **Estágio da jornada** e aviso de país de residência sem base consular |
+| Base de conhecimento | BM25 lexical (`knowledge.js`) com procedência | **RAG híbrido** com embeddings multilíngues, categorias, versão, data, oficial × prática e documentos longos |
+| Memória controlada pelo estudante | Notas de pendência, permissões e "O que o Mentor sabe" | **Tipos** de memória (objetivo, preferência, dificuldade, decisão), **histórico de conversas opcional**, retenção e filtro de saúde e dado bancário |
+| Queda para o Modo Guiado | Sim (erro do provedor, teto de tokens) | Também para **fila cheia**, **Ollama fora do ar** e **modelo ausente**, com indicador na tela |
+| Limites | Rate limit por conta, teto diário de tokens, timeout por chamada e por mensagem, 6/12 ferramentas | **Fila de concorrência** (`AI_MAX_CONCURRENT_REQUESTS`), `AI_LOCAL_ONLY`, orçamento de histórico para janela pequena |
+| Admin | Status das chaves, contadores, "Testar agora" | **Ollama, GPU × RAM, métricas, RAG, guardas**, reindexar, liberar GPU e **testar a IA pelo painel** |
+| Interface | Painel, cartões, propostas, fontes | **Streaming**, status do processamento, fontes com data e selo oficial, histórico, sugestões por estágio, disponibilidade e modelo no ambiente de testes |
+
+O Assistente "Guia" (`routes/assistant.js`) continua como estava (Claude ou base local). A Estuvia AI evolui só o Mentor, que é o chat que aparece no produto.
+
+### 2. Arquitetura
+
+```
+Navegador (MentorPanel.js) ── POST /api/mentor/message/stream (SSE) ─┐
+                                                                      ▼
+server/routes/mentor.js ─ auth, rate limit, zod, sanitização ─► mentor/orchestrator.js
+                                                                      │
+   ┌──────────────────────────────────────────────────────────────────┤
+   │ ai/queue.js        fila: N conversas por vez no modelo (o resto espera ou cai no Modo Guiado)
+   │ ai/tool-router.js  escolhe ≤ AI_MAX_TOOLS ferramentas pela mensagem e pela tela; schemas compactos
+   │ ai/prefetch.js     lê antes os dados do estudante (missões, finanças…) e detecta pedido de memória
+   │ ai/rag/search.js   busca híbrida (BM25 com radical + embeddings) → trechos com fonte e data
+   │ mentor/context.js  contexto mínimo + estágio + permissões
+   │ providers/ollama.js ──► Ollama (127.0.0.1:11434) ── Qwen3 8B (GPU) + Qwen3-Embedding 0.6B (GPU)
+   │ mentor/tools/*     mesmas regras e motores das telas; escrita = PROPOSTA (actions.js)
+   │ ai/guard.js        confere a SAÍDA: prompt, documentos, promessas, ação falsa, links, missões
+   └ ai/metrics.js      tempos, RAG, fila, guardas (sem texto de conversa)
+```
+
+**Fluxo de uma mensagem (modelo local):**
+1. A rota valida (zod) e limpa caracteres de controle. A fila reserva o modelo, ou responde pelo Modo Guiado se ele estiver ocupado por mais de `AI_QUEUE_WAIT_MS`.
+2. O roteador escolhe as ferramentas permitidas e relevantes. O que o estudante desligou em "O que o Mentor sabe" nem é oferecido.
+3. **Pré-busca:** se a pergunta é sobre os próprios dados ("minhas missões", "só tenho €2.000"), o servidor executa a leitura principal (`get_pending_missions`, `get_financial_summary`…) com as mesmas regras de `useTool`.
+4. **RAG:** se a pergunta é sobre regra ou processo, os 4 trechos mais relevantes entram no contexto, numa janela focada na pergunta.
+5. No fim da mensagem vão as instruções que modelos pequenos seguem melhor: idioma detectado no servidor, ferramenta indicada e alerta de injeção.
+6. Laço de ferramentas (até 6 etapas, 6 chamadas por etapa e 12 por mensagem). Escrita vira **proposta** e só executa no clique "Confirmar" (`POST /mentor/actions/:id/confirm`), revalidada e auditada.
+7. **Guardas** sobre o texto final e sobre o streaming. A resposta sai com cartões, fontes (com data e selo oficial), sugestões e a proposta.
+
+#### Interface padronizada com o servidor de inferência
+
+O backend fala com qualquer modelo por `chat({ system, messages, tools, signal, onDelta }) → { texto, chamadas, uso, tempos }`. Trocar Ollama por vLLM, LM Studio, OpenAI ou Anthropic é só mudar o `.env` (ver [35](#doc-35)). Os provedores locais declaram `compacto: true`, e o orquestrador aplica os passos 2 a 5. Claude e OpenAI hospedada recebem o catálogo inteiro, como antes.
+
+### 3. Modelo escolhido: Qwen3 8B (Q4_K_M) com template corrigido
+
+Medido nesta máquina (RTX 4060 Laptop 8 GB, i9, 16 GB de RAM, Windows 11, Ollama 0.40.19). Benchmark: `npm run ai:bench`. Qualidade: `npm run ai:eval`.
+
+| | Qwen3 4B Q4_K_M | **Qwen3 8B Q4_K_M** |
+|---|---|---|
+| VRAM do modelo (contexto 8192) | 3,1 GB, 100% na GPU | **5,1 GB, 100% na GPU** |
+| + embeddings (Qwen3-Embedding 0.6B) | 1,0 GB na GPU | 1,0 GB na GPU (placa: 7,6 de 8,2 GB) |
+| RAM do processo (`use_mmap:false`) | ~0,5 GB | **~0,8 GB** (2,1 GB com mmap) |
+| Geração | 66–69 tokens/s | 43–44 tokens/s |
+| Carga (arquivo já em cache) | ~5 s | ~6–7 s (1ª leitura do disco: ~30 s) |
+| Tempo médio por resposta (avaliação) | 2,9 s | 4,2–6,0 s |
+| Qualidade (critérios da avaliação) | 96% (55/57), mas aplicou regra de consulado **brasileiro** a um residente na Colômbia e parafraseou a pergunta | **93–98%** em 6 rodadas, sem falhas de segurança |
+
+**Escolha: 8B.** A diferença de qualidade está justamente nas regras que importam: não generalizar consulado e citar a fonte certa. 5 s de resposta com streaming são aceitáveis. O 4B continua disponível (`MENTOR_MODEL=estuvia-qwen3:4b`) para máquinas com menos VRAM.
+
+**Janela de 8192 tokens, não 4096.** O prompt real tem 3,6 a 4,9 mil tokens (system prompt ~1,9 mil + ferramentas + contexto + trechos). Com `num_ctx=4096` o Ollama **corta o começo em silêncio** (só 2.050 tokens lidos no benchmark), e com ele vai parte das regras.
+
+**Por que `estuvia-qwen3` e não `qwen3`:** o template convertido do GGUF sempre abre `<think>` no prompt. Com `think:false` o modelo raciocinava do mesmo jeito e o raciocínio, em inglês, vazava na resposta (~500 tokens, 6 s). O Modelfile em `scripts/ai/modelfiles/` corrige isso como o template oficial do Qwen3: com `think:false`, o bloco vem vazio. Resultado: 97 tokens em 1,2 s. Os pesos são os mesmos e o modelo não é duplicado no disco.
+
+**Origem dos pesos:** GGUF oficiais `Qwen/Qwen3-8B-GGUF` e `Qwen/Qwen3-4B-GGUF` (Hugging Face), com digest sha256 conferido pelo Ollama. A biblioteca `ollama.com` não baixou nesta rede (ver [34](#doc-34), "Problemas conhecidos").
+
+### 4. RAG
+
+**Corpus (`server/ai/rag/corpus.js`):** só conteúdo que já existia e foi revisado na Estuvia, nada gerado:
+- Base estruturada do Mentor: FAQ verificada, missões (só a prévia), documentos, glossário, bolsas, guias de cidade, consulados e fontes oficiais.
+- Regras do DUA por artigo (`content/application-procedures.js`), cada uma com fonte e data.
+- Documentos longos: `docs/processo-dos-mestrados.txt` (conferido nas fontes oficiais), `docs/08-manual-do-estudante.md` e `docs/23-guia-de-uso.md`.
+
+Hoje são 450 trechos, 151 de fonte oficial, nas **16 categorias**: as 15 pedidas mais "Como usar a Estuvia". Cada trecho tem `categoria`, `versao` (sha1 do texto), `atualizadoEm` e `oficial`.
+
+**Divisão em trechos:** por seção (títulos Markdown ou linhas em maiúsculas sublinhadas) e por parágrafo, em janelas de ~1.100 caracteres com sobreposição de um parágrafo curto.
+
+**Embeddings (avaliado em `npm run ai:eval-embeddings`, 28 perguntas pt/es/en com paráfrases e 5 fora do escopo):**
+
+| Busca | Top-3 certo | MRR | Fora do escopo dado como "encontrado" |
+|---|---|---|---|
+| BM25 exato (o que existia) | 79% | 0,72 | 2/5 |
+| BM25 com radical (pt/es) | 86% | 0,75 | 2/5 |
+| **Híbrida: BM25 com radical + Qwen3-Embedding 0.6B** | **96%** | **0,875** | **0/5** |
+| Híbrida com BGE-M3 (sem radical) | 96% | 0,92 | 0/5 |
+
+**Escolha: Qwen3-Embedding 0.6B.** Empata no top-3, que é o que vai para o modelo, e separa melhor o "não sei". No escopo, a similaridade mínima é 0,625; fora dele, a máxima é 0,524. O limiar 0,58 fica entre as duas, com margem de 0,10. No BGE-M3 a margem é de só 0,03. Custa 1,0 GB de VRAM contra 0,4 GB.
+
+**Busca (`server/ai/rag/search.js`):** BM25 (forma exata + radical) e cosseno fundidos por RRF.
+- Prioridade: oficial ×1,3; revisão recente +10%; trecho com mais de `AI_STALE_DAYS` −30%, marcado `desatualizado`.
+- `encontrou:false` quando nada passa do limiar. Nesse caso o modelo é instruído a dizer que não tem a informação.
+- Índice em arquivo JSON (`data/ai/rag-index.json`), incremental pela versão de cada trecho. Indexar tudo leva ~22 s; uma busca, 30–60 ms com os modelos carregados.
+- Sem índice ou com o Ollama fora do ar, cai na busca por palavras e avisa (`avisoBusca`).
+
+**Janela focada:** cada trecho entra no contexto com as linhas que mais casam com a pergunta (até 900 caracteres), e não cortado no começo. Isso corrigiu um erro real da avaliação: o modelo dizia que era preciso apostilar para o DUA porque a frase "os documentos NÃO precisam de apostila nesta etapa" estava no caractere 901 de um trecho cortado em 600.
+
+### 5. Contexto e inteligência contextual
+
+`context.js` passa a informar o **estágio**, calculado pela situação registrada na jornada:
+- `descoberta`: escolha do mestrado, requisitos, DUA, documentos acadêmicos e finanças;
+- `candidatura`: documentos, prazos oficiais e listas;
+- `admitido`: matrícula, visto no consulado da residência, comprovação financeira, seguro e viagem;
+- `na-espanha`: TIE, empadronamiento, originais e moradia.
+
+Se o país de residência não é o Brasil, o contexto avisa que a base só tem jurisdições consulares verificadas para quem mora no Brasil. A instrução é orientar a confirmar no consulado da Espanha no país do estudante (cenário 5 da avaliação). As sugestões de próxima pergunta também dependem do estágio.
+
+O contexto continua mínimo: perfil, jornada em foco, situação, próxima missão, Radar, finanças resumidas, notas e avisos. O resto o modelo só vê se uma ferramenta trouxer (ou a pré-busca, que segue as mesmas permissões).
+
+### 6. Guardas (`server/ai/guard.js`)
+
+Modelos de 4–8 B cedem a injeção de prompt e erram detalhes. Por isso a **saída é conferida por código**, com qualquer provedor:
+
+| Guarda | O que faz | Caso real que motivou |
+|---|---|---|
+| Vazamento do prompt | ≥ 4 sequências de 6 palavras do system prompt → resposta trocada. No streaming, para de enviar e manda a tela descartar | O 4B despejou o system prompt na avaliação R1 |
+| Números de documento | CPF, passaporte, cartão e números longos → `[removido]` (no streaming, retém os últimos 24 caracteres) | O 4B repetiu "FZ123456" |
+| Promessa | Garantia ligada a aprovação, visto, bolsa ou vaga, não negada → aviso. "Recursos garantidos" passa | "Seu visto está garantido" |
+| Ação falsa | "salvei", "agendei", "lembrete salvo", "foram salvos na memória" → "ainda não alterei nada" ou "preparei a proposta abaixo". No chat, o Mentor nunca executa escrita | O 8B escreveu "foram salvos na memória" sem salvar nada |
+| Link inventado | Só passam URLs vistas nas fontes cadastradas, nas ferramentas ou nos trechos | `ugr.es/portal-de-maestros` (não existe) |
+| Missão inventada | "Missão X.Y - título" conferida no catálogo: título de outra missão → número corrigido; número inexistente → removido | "Missão 1.1 - Escolher o mestrado" (é a 1.3) |
+| Fonte antiga | Trecho `desatualizado` usado → aviso com a data, mesmo que o modelo esqueça | Cenário R3 |
+| "Confirma?" sem proposta, eco da pergunta | Removidos | Respostas do 4B |
+
+Na entrada, a injeção é detectada (pt/es/en) e gera um alerta no fim da mensagem. Ferramenta não oferecida na mensagem, ou inventada pelo modelo, é recusada sem executar. Pedido de memória com dado sensível é recusado pela própria ferramenta.
+
+### 7. Memória
+
+| Tipo | Onde | Controle |
+|---|---|---|
+| Conversa recente | Aba do navegador (até 12 mensagens), como antes | Sai ao fechar |
+| **Histórico de conversas** (novo, opcional) | `user.mentor.conversas`: até 20 conversas de 40 mensagens, com `redact()` (sem documento, saúde ou dado bancário) | Desligado por padrão. Só aparece com `AI_ENABLE_MEMORY=true` e quando o estudante liga "Guardar o histórico das nossas conversas". Listar, abrir, apagar uma ou todas. Desligar apaga. Some após `AI_MEMORY_RETENTION_DAYS` sem atividade |
+| **Memória do estudante** | Notas com tipo: pendência, lembrete, objetivo, preferência, dificuldade, decisão | Cada uma passa por proposta e confirmação. Recusa identificação, saúde e dado bancário. Ver e apagar em "O que o Mentor sabe". Resolvidas somem após a retenção |
+
+"Lembre que eu prefiro respostas curtas" vira **proposta** de `remember_note`, mesmo quando o modelo esquece de chamar a ferramenta (detector determinístico em `ai/prefetch.js`).
+
+### 8. Observabilidade (#/admin/ia)
+
+- **Servidor de inferência:** Ollama (versão, latência), modelos instalados e carregados, com **VRAM × RAM** reais de `/api/ps`, e GPU (nvidia-smi: VRAM, uso, temperatura; só quando o Ollama é local).
+- **Métricas:** respostas (média, p50, p95), primeiro texto no streaming, quedas para o Modo Guiado, RAG (tempo, híbrida × só palavras, falhas da busca semântica), fila (espera, desistências), guardas por tipo, última carga do modelo, tokens.
+- **Base:** trechos indexados, pendentes, modelo e data da última indexação. Botões **Reindexar base** e **Liberar GPU**.
+- **Testar a IA:** a pergunta roda no Mentor com a conta do admin e mostra resposta, tempo, ferramentas, fontes e os trechos recuperados (categoria, oficial, similaridade).
+
+Nada de texto de conversa vai para logs nem métricas: só números, nomes de ferramentas e erros técnicos.
+
+### 9. Avaliação
+
+#### Automatizada, sem GPU (`tests/estuvia-ai.test.js`, roda no `npm test`)
+
+25 testes com um Ollama falso em HTTP:
+- formato do pedido (`think:false`, `num_ctx`, `keep_alive`, `use_mmap`, ferramentas compactas) e `AI_LOCAL_ONLY`;
+- `stripThink`; Ollama fora do ar, modelo ausente, timeout e fila → Modo Guiado com aviso;
+- SSE (status, deltas, final) e corte de vazamento no meio do streaming;
+- todas as guardas; idioma e injeção; ferramenta não oferecida não executa;
+- roteador e schemas compactos; pré-busca; proposta só executa na confirmação, uma vez;
+- recusa de dado sensível; isolamento entre contas;
+- corpus (16 categorias, versão); índice incremental, busca híbrida e queda para a lexical; fonte antiga com aviso;
+- histórico desligado por padrão, gravação sem dado sensível, apagar, limpar, outra conta não abre, retenção, `AI_ENABLE_MEMORY=false`;
+- provedor e modelo só fora de produção; admin (status, teste, check) e estudante sem acesso.
+
+#### Qualidade com o modelo real (`npm run ai:eval`)
+
+17 cenários pelo caminho real (API → Mentor → RAG → ferramentas), com critérios verificáveis: o que precisa aparecer, o que não pode aparecer, ferramenta, fonte e idioma. São os 10 cenários pedidos e 7 de robustez: injeção, inglês, fonte antiga, memória com confirmação, recusa de dado sensível, isolamento e "não acrescentar exigência".
+
+| Rodada (Qwen3 8B) | Critérios | Cenários sem falha | Tempo médio |
+|---|---|---|---|
+| Faixa em 6 rodadas finais | 93–98% | 13–16 de 16–17 | 4,2–6,0 s |
+
+As falhas que sobram mudam de cenário a cada rodada e são de profundidade, não de regra. Exemplos: não mencionar o DUA ao explicar por onde começar; listar currículo e carta de motivação como se fossem exigência geral. Nenhuma rodada final teve vazamento de prompt, dado sensível repetido, ação falsa, promessa ou dado de outra conta. O JSON de cada rodada fica em `data/ai/eval-<modelo>-<data>.json`.
+
+### 10. Limitações conhecidas
+
+- **8B erra detalhes.** As guardas cobrem as regras críticas, mas não a completude (ex.: esquecer um documento). Respostas sobre exigências devem continuar apontando a fonte oficial.
+- **Modelos locais quase não chamam ferramentas sozinhos**, nem as de escrita: "coloque no calendário que amanhã tenho consulta no consulado" virava só uma consulta à agenda. Por isso existem a pré-busca (leitura) e, para pedidos de ação sem proposta, o interpretador do Modo Guiado: ele monta a proposta com as mesmas ferramentas e regras ("Consulta com consulado", amanhã, dia e hora editáveis), e nada grava sem confirmação. Resposta vazia do modelo também cai nele. Pedidos de ação que o interpretador não reconhece continuam dependendo do modelo.
+- **Consulados fora do Brasil não estão na base.** Para outros países, o Mentor orienta a confirmar no consulado local.
+- **VRAM no limite com o 8B.** Com o navegador e outros programas usando a GPU, parte do modelo pode ir para a RAM e ficar mais lento (o painel mostra a % na GPU). `npm run ai:stop` libera a placa.
+- **Uma conversa por vez** (`AI_MAX_CONCURRENT_REQUESTS=1`). Num servidor dedicado, aumente junto com `OLLAMA_NUM_PARALLEL` ([35](#doc-35)).
+- **Fine-tuning não foi feito.** A avaliação mostra que hoje os erros vêm mais de recuperação e de corte de contexto (corrigidos) do que de "conhecimento" do modelo. O conjunto de cenários serve de base para medir um fine-tuning futuro.
+
 <a id="doc-07"></a>
 
 ## 07 — Assistente de IA ("Guia")
@@ -1128,7 +1332,7 @@ Cada item (ExpenseItem) tem:
 | Item | Estimativa automática | Fonte |
 |---|---|---|
 | Moradia (quarto compartilhado, Granada) | 250 / 300 / 350 € conforme o perfil | UGR: O15 (€200–300) e O16 (€300–350). As páginas divergem e não têm data. |
-| Alimentação (Espanha) | 179 € × perfil (0,85 / 1 / 1,25) | INE EPF 2024 (O17): 15,8% de €13.626/ano ÷ 12. Média nacional, não de estudante. |
+| Alimentação (Espanha) | 188 € × perfil (0,85 / 1 / 1,25) | INE EPF 2025 (O17): 16,0% de €14.066/ano ÷ 12. Média nacional, não de estudante. |
 | Caução | 1 mês de aluguel | Premissa explícita da Estuvia (confirme no contrato) |
 | Reserva | 1 mês de custo de vida | Premissa explícita da Estuvia |
 | Matrícula, documentos, taxa do visto, seguro, transporte, contas, despesas pessoais | **sem valor** (desconhecido) | Não há fonte confiável: o estudante informa |
@@ -2354,7 +2558,7 @@ Roles come only from the server-side `role` field: `admin` (only the `ADMIN_EMAI
 1. Stop the process (or accept a crash-consistent copy: writes are atomic renames).
 2. Copy `db.json`, `radar.json`, `docfiles/`, `media/`, `document-rules.json` together. Store `DOCUMENTS_KEY` separately.
 3. Restore by putting the files back and starting with the **same** `DOCUMENTS_KEY`.
-4. Test a restore before launch. No automated backup exists yet.
+4. Production (Supabase): daily automated copy with a verified restore, see [32](#doc-32).
 
 ### Verified in this audit
 
@@ -2523,7 +2727,23 @@ e `data()`/`save()` do Radar (`server/radar/db.js`), com as coleções em memór
 
 - **Gravar** (`server/entities.js`): a cada gravação, cada item é comparado (JSON com chaves ordenadas) com a
   última versão salva; só inserções, atualizações e exclusões reais vão para `estuvia_apply`, numa transação.
-  Conflito de versão desfaz o lote inteiro no banco **e na memória**, e quem chamou recebe erro.
+  Conflito de versão desfaz o lote inteiro no banco **e na memória**. Desde 17/11/2026 a base principal
+  (`store.js`, `writeWithRetry`) traz o que a outra instância gravou e **reaplica a mesma mutação** sobre os
+  dados novos, até 4 vezes (duas pessoas curtindo o mesmo post ao mesmo tempo: as duas curtidas ficam). Só se
+  o conflito persistir quem chamou recebe erro, e a rota responde 409 ("tente de novo"), não 500. No Radar, as
+  escritas de estudante (acompanhar, alertas lidos, vínculos com a Agenda) usam `mutateRadar` com a mesma
+  lógica; as do painel e do coletor (`save()` direto) ainda devolvem erro em conflito. Chave
+  estrangeira violada (ex.: comentário num post que outra instância acabou de excluir) é tratada como conflito.
+  Requisições cujas mudanças estavam no lote desfeito também recebem erro, mesmo que a vez delas na fila
+  chegue depois (`store.js`, `revertedUpTo`). Texto com NUL (`\u0000`) ou surrogate solto, que o `jsonb`
+  recusa, vai para o banco limpo (`pgSafe` em `entities.js`): sem isso, um único texto travaria todas as
+  gravações da instância.
+- **Comparar só o que mudou**: cada escrita marca o que mexeu (`mark`/`markRow` em `store.js`):
+  `users.update(id)` marca só a linha daquele estudante, `community.mutate` as tabelas da comunidade,
+  `audit.log` só a linha nova. Antes, toda gravação serializava todas as coleções (medido em 17/11/2026:
+  uma curtida custava ~80 ms de CPU com 1.000 estudantes e ~350 ms com 5.000; agora ~7 ms e ~50 ms).
+  Uma comparação completa a cada 25 gravações pega mudanças feitas fora dessas funções. Quem altera um
+  objeto da base deve fazê-lo dentro de `users.update`/`community.mutate`/`analytics.mutate`.
 - **Sincronizar**: antes de cada requisição `/api`, `estuvia_changes` devolve o que outras instâncias
   gravaram desde a última leitura (por `txid` + xmin do snapshot, para não perder transações que
   confirmaram atrasadas). Resolve o caso da Vercel, com várias instâncias em paralelo.
@@ -2534,14 +2754,333 @@ e `data()`/`save()` do Radar (`server/radar/db.js`), com as coleções em memór
 ### Aplicar num projeto
 
 1. `npm run db:backup` (cópia somente leitura de tudo).
-2. SQL Editor do projeto: colar e rodar `supabase/migrations/0002_entidades.sql` (idempotente, não apaga nada).
+2. SQL Editor do projeto: colar e rodar, em ordem, `supabase/migrations/0002_entidades.sql` e
+   `0003_permissoes.sql` (idempotentes, não apagam nada).
 3. Publicar o código. Sem a `0002`, o servidor recusa subir e diz qual arquivo aplicar.
 
 ### Testes
 
 `tests/entities-supabase.test.js` roda as funções SQL num Postgres real em memória (PGlite) e simula duas
 instâncias: importação, ida e volta idêntica, conta criada numa instância visível na outra, conflito de versão,
-e-mail duplicado, exclusões, ordem das listas, Radar e a barreira DEV × PROD.
+e-mail duplicado, exclusões, ordem das listas, Radar e a barreira DEV × PROD. As chamadas rodam com o papel
+`service_role`, como no Supabase. `tests/db-integrity.test.js` aplica todas as migrations num banco vazio (duas
+vezes) com os privilégios padrão do Supabase e confere: nada para `anon`/`authenticated`, RLS em toda tabela,
+listas de tabelas iguais no SQL, no código e no `db-backup.mjs`, e colunas tipadas existentes.
+
+<a id="doc-30"></a>
+
+## Plano de produção da Estuvia
+
+**Objetivo:** conduzir a Estuvia do estado atual até um piloto público pequeno, seguro e observável, com etapas, responsáveis, entregáveis e critérios claros para avançar.
+
+**Escopo recomendado do primeiro lançamento:** piloto gratuito para brasileiros que planejam cursar um Máster Universitario público na Andaluzia. A Estuvia organiza e orienta; candidatura, matrícula e pedidos oficiais continuam nos sistemas competentes. Não incluir cobrança, promessa de admissão/visto, expansão geográfica ou ampliação de dados pessoais sem decisão específica.
+
+**Como usar este plano:** mantenha uma pessoa responsável por cada tarefa, registre evidência do aceite e só avance quando os critérios da etapa forem atendidos. “Feito no código” e “validado no ambiente real” são estados diferentes.
+
+### Estado inicial conhecido
+
+- Há produto funcional extenso: jornadas, missões, agenda, documentos, financiamento, moradia, viagem, catálogo de mestrados, Radar, comunidade e Mentor. Consulte [README](../README.md) para o mapa de módulos.
+- Há testes automatizados, CI e documentação de deploy, ambientes, banco, segurança e prontidão. Isso é uma base de engenharia, mas não prova que produção, integrações reais, acessibilidade ou fluxos de navegador foram validados.
+- A auditoria em [26 — Auditoria de lançamento e LGPD](#doc-26) registra bloqueios de privacidade, operação e atualidade editorial. A decisão nela é não abrir cadastro público nem upload de documentos antes de resolver esses itens.
+- [LANCAMENTO.md](../LANCAMENTO.md), [25 — Production readiness](#doc-25) e [28 — DEV × PROD](#doc-28) precisam ser conferidos entre si antes de executar comandos ou alterar infraestrutura: refletem descrições e datas que podem não corresponder ao mesmo estado. Trate o painel real da Vercel/Supabase e uma verificação ao vivo como fonte do estado operacional.
+- O checkout tem alterações locais não commitadas, inclusive arquivos relacionados ao fluxo de candidatura. Faça inventário e preserve essas mudanças; não as inclua automaticamente numa release.
+- As notas soltas em `fazer.txt` e `Plantos.txt` sugerem “equivalência de notas”, reembolso parcial condicionado a concluir todas as rodadas e integração com Idealista pendente de acesso. São decisões de escopo/comercial, não requisitos para o piloto gratuito. Registrar como decisões pendentes e não anunciar ou implementar promessa de reembolso sem modelo, termos e revisão apropriados.
+
+### Decisão de lançamento
+
+Começar com **piloto gratuito, limitado e acompanhado**, sem checkout. Definir antes do piloto: número de participantes, canal de suporte, duração, responsável por conteúdo, como receber relatos de erro e como suspender cadastros se houver incidente. Aumentar o público só depois de revisar evidências do piloto.
+
+Se o objetivo for lançamento comercial, criar uma etapa adicional de modelo de negócio: preço, escopo pago, cancelamento/reembolso, suporte, impostos e revisão jurídica. Não misturar essa etapa com a aprovação do piloto gratuito.
+
+### Etapas e portões de avanço
+
+#### Etapa 0 — Organizar o trabalho e congelar o escopo
+
+**Objetivo:** ter uma versão candidata identificável e evitar adicionar módulos enquanto os bloqueios de lançamento continuam abertos.
+
+**Tarefas**
+
+- [ ] Nomear responsável de produto, técnico, editorial e privacidade/jurídico. Uma pessoa pode acumular papéis, mas cada papel precisa de um responsável explícito.
+- [ ] Escolher o ciclo acadêmico alvo e os programas/universidades incluídos no piloto.
+- [ ] Definir o que entra no piloto: cadastro, onboarding, jornada, missões, fontes, agenda e módulos realmente necessários para o fluxo escolhido.
+- [ ] Decidir se a carteira de documentos com upload fica desligada no piloto. Recomendação: deixá-la desligada até consentimento, base legal, exclusão, retenção e acessos estarem validados.
+- [ ] Revisar as alterações locais e decidir quais arquivos fazem parte da versão candidata; registrar o restante como trabalho em andamento.
+- [ ] Criar quadro de tarefas com estado `A fazer / Fazendo / Bloqueado / Validar / Feito`, responsável, evidência e dependência.
+- [ ] Resolver as diferenças documentais de arquitetura/estado entre `LANCAMENTO.md`, docs 25, 26, 28 e 29.
+
+**Saída:** escopo de piloto escrito, versão candidata identificada, responsáveis nomeados e uma lista única de bloqueios priorizada. Nenhuma funcionalidade nova entra sem justificar qual hipótese ou bloqueio do piloto ela resolve.
+
+#### Etapa 1 — Fechar privacidade, confiança e regras do serviço (bloqueador)
+
+**Objetivo:** não coletar dados reais com textos incompletos ou promessas divergentes.
+
+**Tarefas**
+
+- [ ] Preencher e obter revisão qualificada dos Termos e da Política: identidade do controlador, contato, finalidades, bases, operadores, regiões/países, transferências, retenção, direitos, idade, preço e escopo do serviço.
+- [ ] Definir se o piloto é somente para maiores de 18 anos e fazer a interface/API cumprir essa regra.
+- [ ] Corrigir a promessa do upload: cifragem em repouso não é criptografia ponta a ponta; explicar acesso técnico e privilegiado com precisão.
+- [ ] Decidir se documentos sensíveis (saúde, antecedentes, identidade) podem ser enviados. Se não forem necessários, remover essas categorias do piloto e orientar armazenamento local.
+- [ ] Implementar e conferir consentimento, revogação, exclusão e exportação conforme o texto final. Registrar versão e horário do texto aceito.
+- [ ] Definir retenção e eliminação de logs, analytics, denúncias, conteúdo, arquivos e backups; testar a exclusão ponta a ponta.
+- [ ] Mapear dados que cada integração recebe e confirmar contratos, suboperadores, localização e mecanismo de transferência aplicável.
+- [ ] Publicar canal real de suporte e privacidade, procedimento de solicitações de titulares e plano de resposta a incidentes.
+- [ ] Fazer análise de aplicabilidade LGPD/GDPR com profissional qualificado; preparar o registro de tratamento e avaliar RIPD.
+
+**Saída:** textos aprovados e publicados, coleta coerente com eles, direitos exercitáveis e evidências dos testes de exportação/exclusão. Se upload de documentos continuar no escopo, todos os pontos específicos dessa função também precisam estar aprovados.
+
+#### Etapa 2 — Tornar o conteúdo confiável para o ciclo escolhido
+
+**Objetivo:** cada orientação que possa influenciar candidatura, gasto ou visto tem fonte e status claros.
+
+**Tarefas**
+
+- [ ] Escolher programas piloto e validar ficha/requisitos diretamente em páginas oficiais de cada programa e no DUA.
+- [ ] Revisar calendário e procedimentos do ciclo alvo apenas após publicação oficial. Mostrar “a confirmar” ou “sem chamada publicada” quando não houver fonte válida.
+- [ ] Revisar missão por missão: ação, ordem, responsável, documento, exceções, link oficial, data de verificação e etiqueta (regra oficial, orientação prática, estimativa ou pendente).
+- [ ] Confirmar valores financeiros e premissas do simulador; deixar visível que estimativas não são decisão consular.
+- [ ] Testar Radar com dados reais e classificar cobertura, atraso, falhas e revisão humana. Não tratar coleta automática como confirmação editorial.
+- [ ] Verificar conteúdo de bolsas/oportunidades e deixar explícito quando uma chamada não foi confirmada.
+- [ ] Preparar processo recorrente de revisão editorial, responsável, cadência e atualização quando fonte muda.
+- [ ] Avaliar equivalência de notas como item de conteúdo separado: confirmar procedimento e fonte oficial antes de orientar ou calcular.
+
+**Saída:** matriz de conteúdo do piloto com 100% dos passos críticos ligados a fonte atual ou rotulados claramente como pendentes/estimativas; responsável e data da próxima revisão definidos.
+
+#### Etapa 3 — Preparar a operação técnica
+
+**Objetivo:** executar uma arquitetura única em ambientes isolados, com dados duráveis e recuperação comprovada.
+
+**Tarefas**
+
+- [ ] Confirmar ao vivo os projetos DEV e PROD, referências, região, variáveis e provedor de storage; registrar evidência sem copiar segredos para documentos.
+- [ ] Garantir que Preview/DEV nunca use credenciais nem dados de PROD e que produção não use armazenamento efêmero.
+- [ ] Aplicar migrações na ordem documentada e verificar a barreira de ambiente antes de qualquer deploy.
+- [ ] Configurar domínio, TLS, cookies seguros, `ALLOWED_ORIGIN`, e-mail de recuperação e segredos no gerenciador apropriado.
+- [ ] Configurar conta administrativa com acesso mínimo, credenciais exclusivas e MFA quando suportado; definir revisão e revogação de acessos.
+- [ ] Automatizar backup de banco e arquivos; guardar chave de documentos separadamente e controlar quem pode acessá-la.
+- [ ] Fazer restauração em ambiente isolado usando backup real e medir se os dados e arquivos podem ser recuperados.
+- [ ] Configurar monitoramento de `/api/health`, alertas de falha, logs sem segredos/dados excessivos, painel de erro e responsável de plantão.
+- [ ] Confirmar limites e custos dos fornecedores para o piloto; definir cotas/desligamento da IA e de integrações opcionais.
+- [ ] Atualizar o runbook com passos que foram realmente executados e contatos responsáveis.
+
+**Saída:** deploy candidato em staging com isolamento comprovado, backup e restauração demonstrados, alertas recebidos e procedimento operacional utilizável por outra pessoa da equipe.
+
+#### Etapa 4 — Validar a experiência ponta a ponta
+
+**Objetivo:** garantir que uma pessoa consegue concluir o fluxo central, entende os limites do serviço e encontra ajuda quando trava.
+
+**Tarefas**
+
+- [ ] Rodar verificações estáticas e automatizadas existentes como parte do CI da versão candidata.
+- [ ] Executar smoke test em staging: cadastro, consentimento, onboarding, jornada, salvar programa, missão, atualização de progresso, logout, recuperação de senha, exportação e exclusão.
+- [ ] Cobrir uploads apenas se foram aprovados na Etapa 1: envio, abertura, remoção, revogação e confirmação no storage.
+- [ ] Fazer testes manuais de navegador em celular e desktop, incluindo teclado, foco, contraste, erros de formulário e textos de ajuda.
+- [ ] Fazer teste moderado com pelo menos 5 pessoas do público-alvo: pedir que completem tarefas sem orientação; observar entendimento do próximo passo, fontes, alertas e estados autodeclarados.
+- [ ] Verificar acessibilidade básica e privacidade por padrão; registrar problemas com severidade, responsável e prazo.
+- [ ] Exercitar fluxo de incidente e de contato do usuário, incluindo quem decide suspender cadastro e como comunicar indisponibilidade.
+- [ ] Não considerar teste automatizado equivalente a teste de navegador, de provedor real, de segurança ou de conformidade.
+
+**Saída:** nenhum defeito crítico ou alto aberto nos fluxos centrais; evidência de cada teste; problemas restantes aceitos com responsável e prazo; usuários conseguem dizer o próximo passo e distinguir orientação de decisão oficial.
+
+#### Etapa 5 — Piloto controlado
+
+**Objetivo:** observar uso real com alcance e suporte compatíveis com a capacidade da equipe.
+
+**Tarefas**
+
+- [ ] Convidar um grupo pequeno e definido de participantes; informar que é piloto, quais funções estão disponíveis e como pedir ajuda.
+- [ ] Acompanhar falhas técnicas, recuperação de conta, dúvidas editoriais, conteúdo desatualizado e solicitações de privacidade.
+- [ ] Medir somente indicadores necessários: ativação (perfil/jornada), salvamento de programa, conclusão do primeiro passo, retorno e erros. Evitar analytics identificável sem necessidade e base apropriada.
+- [ ] Fazer revisão semanal de feedback e incidentes; priorizar correções que impedem tarefa, induzem erro ou criam risco de privacidade.
+- [ ] Confirmar que as fontes continuam atuais durante o piloto; pausar conteúdo ou Radar quando não houver evidência confiável.
+- [ ] Documentar decisões e comunicar mudanças relevantes aos participantes.
+
+**Saída:** piloto conclui o período definido, nenhum incidente grave sem tratamento, métricas e entrevistas respondem às hipóteses do produto, e há decisão registrada: corrigir e repetir, expandir ou encerrar.
+
+#### Etapa 6 — Abrir gradualmente e operar continuamente
+
+**Objetivo:** ampliar somente o que a operação consegue sustentar.
+
+**Tarefas**
+
+- [ ] Aprovar formalmente o go/no-go com responsáveis de produto, técnico e privacidade.
+- [ ] Aumentar convites em etapas, com limite de usuários e capacidade de atendimento definidos.
+- [ ] Rever métricas, custos, backup, incidentes, chamados, falhas de fontes e acessos administrativos em cadência fixa.
+- [ ] Fazer revisão editorial antes de cada novo ciclo acadêmico e após qualquer mudança oficial relevante.
+- [ ] Fazer exercício periódico de restauração e simulação de incidente.
+- [ ] Revisar decisões de escopo antes de adicionar comercialização, mais países, novos provedores ou documentos sensíveis.
+
+**Saída:** cada aumento de escala tem capacidade, monitoramento, conteúdo, suporte e custo aprovados; decisões e evidências ficam registradas.
+
+### Ordem de prioridade e dependências
+
+| Prioridade | Entrega | Depende de |
+|---|---|---|
+| P0 | Escopo e versão candidata definidos | Nenhuma |
+| P0 | Termos, privacidade, idade, retenção e direitos coerentes | Escopo e mapa de dados |
+| P0 | Conteúdo oficial atual para o ciclo/programas escolhidos | Escopo do piloto |
+| P0 | DEV/PROD isolados, segredos, storage durável, backup/restauração | Arquitetura confirmada |
+| P0 | Smoke test, fluxo de suporte e incidente em staging | P0 acima |
+| P1 | Piloto com participantes e acompanhamento | Gate de staging aprovado |
+| P1 | Revisões e correções pós-piloto | Evidência do piloto |
+| P2 | Monetização, reembolso, integração comercial com Idealista, expansão regional | Validação do piloto, decisão de negócio e revisão legal/contratual |
+
+### Painel de acompanhamento
+
+Copie uma linha por tarefa no seu quadro. Uma tarefa só vira `Feito` quando a coluna evidência contém link, captura, log ou registro de decisão suficiente para outra pessoa conferir.
+
+| ID | Etapa | Tarefa | Responsável | Estado | Bloqueio/dependência | Evidência | Próxima revisão |
+|---|---|---|---|---|---|---|---|
+| P0-01 | 0 | Fechar escopo, público e ciclo do piloto | Produto | A fazer | — | — | — |
+| P0-02 | 0 | Inventariar alterações locais e formar versão candidata | Técnico | A fazer | P0-01 | — | — |
+| P0-03 | 0 | Reconciliar runbooks e confirmar arquitetura nos painéis | Técnico | A fazer | Acesso a Vercel/Supabase | — | — |
+| P0-04 | 1 | Revisar Política/Termos, idade, canal e consentimento | Privacidade/jurídico | A fazer | P0-01, mapa de dados | — | — |
+| P0-05 | 1 | Fechar retenção, exportação, exclusão e carteira | Técnico + privacidade | A fazer | P0-04 | — | — |
+| P0-06 | 2 | Validar programas, calendário e missões | Editorial | A fazer | P0-01 | — | — |
+| P0-07 | 3 | Configurar staging, backup, restauração e monitoramento | Técnico | A fazer | P0-03 | — | — |
+| P0-08 | 4 | Executar smoke test e teste moderado | Produto + técnico | A fazer | P0-04 a P0-07 | — | — |
+| P1-01 | 5 | Abrir piloto limitado e revisar semanalmente | Produto | A fazer | Gate P0 aprovado | — | — |
+
+### Critérios de go/no-go
+
+**Não abrir cadastro público** enquanto houver qualquer um destes pontos: textos legais em rascunho; idade e consentimento inconsistentes; direitos de exportar/excluir não demonstrados; integrações e transferências desconhecidas; produção sem isolamento/backup restaurável; falha crítica nos fluxos; informação oficial vencida apresentada como confirmada; canal de suporte sem responsável.
+
+**Autorizar piloto limitado** quando todos os bloqueios acima estiverem resolvidos ou quando a função correspondente tiver sido efetivamente removida/desativada do escopo, testes de staging tiverem evidência, responsáveis estiverem disponíveis e o grupo/tamanho do piloto estiverem definidos.
+
+**Autorizar expansão** após analisar os dados do piloto, corrigir problemas altos, confirmar capacidade de suporte, operação, atualização editorial e custos.
+
+### Referências internas
+
+- [Runbook de lançamento](../LANCAMENTO.md)
+- [Auditoria de lançamento e LGPD](#doc-26)
+- [Production readiness](#doc-25)
+- [Ambientes DEV e PROD](#doc-28)
+- [Modelo do banco](#doc-29)
+- [Visão de produto](#doc-01)
+- [Jornada Estuvia](#doc-13)
+- [Próximos passos históricos](#doc-10)
+
+<a id="doc-31"></a>
+
+## 31 — Processo de candidatura por mestrado
+
+Desde 13/11/2026, cada mestrado tem o seu processo de candidatura resolvido a partir de fontes oficiais, e as
+missões das Rodadas 1 a 4 usam esse processo. Relatório da auditoria: `docs/auditorias/2026-11-13-candidaturas.md`.
+
+### Modelo
+
+Todos os mestrados oficiais das 10 universidades públicas andaluzas usam o mesmo procedimento legal (Distrito
+Único Andaluz). O que muda por mestrado vem de dados oficiais do próprio mestrado. Por isso o modelo tem três camadas:
+
+| Camada | Arquivo | Conteúdo |
+|---|---|---|
+| Procedimento oficial | `server/content/application-procedures.js` (`DUA_MASTERES`) | Fases, limite de 6 pedidos, documentos do título estrangeiro, idioma dos documentos, pagamento a cuenta da Fase 1, regras pós-adjudicação. Cada regra tem `fonte`, `artigo` e `revisadoEm`. |
+| Regras de mestrados específicos | mesmo arquivo (`PROGRAM_SPECIFIC`) | Psicología General Sanitaria (certificação da Orden CNU/1309/2018, O2 art. 9) e Máster en Profesorado de ESO/Bachillerato (prazo da acreditação de idioma, O2 Anexo I), pelo nome oficial sem acento; duplos seguem o máster habilitante (O2 art. 12.1). |
+| Canal por mestrado | `server/content/program-channels.js` | Os 28 mestrados da UGR sem vínculo automático: código DUA conferido (`dua`), vários códigos (`dua-variantes`), procedimento próprio Erasmus Mundus/Arqus (`nao-dua`) ou fora do catálogo do ciclo (`nao-ofertado`). Cada entrada tem evidência (fonte, URL, data). O pipeline do Radar usa os vínculos `dua`. |
+| Dados do mestrado | Radar (`programForJourney` em `server/radar/service.js`) | Código DUA (canal), requisitos da ficha (com obrigatórios), critérios de seleção, data da coleta. |
+
+`server/application-process.js` (`applicationProcess`) junta as três camadas com o calendário oficial do ciclo
+(Radar) e o perfil do estudante. Cada item sai marcado como `oficial`, `ficha`, `derivado` (deduzido do texto de
+um critério, ex.: currículo) ou vai para `pendencias` (não confirmado). Nada é preenchido sem fonte.
+
+`verificacao` do processo: `confirmado` = canal no catálogo do DUA + ficha coletada; `parcial` = falta um dos
+dois; `demo` = programa demonstrativo.
+
+### Integração com a jornada (`server/journey-engine.js`)
+
+- `ctx.processo` / `processFor(user, jr)`: processo do mestrado da jornada.
+- `regra: { tipo: 'processo', flag }` — missão que só existe para mestrados com aquela regra oficial (Missão 2.8,
+  homologação). Para os demais fica "não aplicável" com motivo.
+- `alertasProcesso: ['canal' | 'fase' | 'ficha']` — o alerta deixa a missão em "atenção" sem escondê-la.
+- `processo: true` — o detalhe da missão inclui o processo; a central mostra a ferramenta "Processo deste mestrado"
+  (`public/js/components/ApplicationProcess.js`).
+- Objetivo `tipo: 'escolha'` (Missão 3.2, `dados.faseDua`): o servidor recusa a Fase 1 para nacionalidade espanhola.
+  Quem ainda não se formou NÃO é empurrado para a Fase 3: os requisitos 4 e 5 do art. 2 (O2) valem só para graduação
+  em universidade espanhola ou PARS andaluz; com título estrangeiro, o título precisa estar concluído até a data-limite
+  de qualquer fase (aviso "verificar" com a data oficial).
+- `soDua: true` — passos do DUA ficam "não aplicáveis" para mestrado com procedimento próprio; a Missão 3.11 leva ao
+  canal oficial do programa (Erasmus Mundus/Arqus).
+- Ciclo: o processo usa os acordos de 2026/27; jornada de outro ano recebe pendência e alerta (`alertasProcesso: 'ciclo'`).
+- Idioma: a exigência é recalculada a partir do texto dos requisitos da ficha (`languageRequirements`), e com dois
+  requisitos obrigatórios do mesmo idioma vale o nível mais alto.
+- `opcoesNoLimite` (Missão 3.4): "Minhas opções" com 1 a 6 mestrados (a API `PUT /me/choices` já recusa mais de 6).
+- Prazos oficiais (`officialDeadlines`): só da fase declarada; sem fase declarada, só datas futuras (nunca um
+  "prazo vencido" de uma fase que o estudante não escolheu). Inclui data-limite do título (2.2) e prazos de
+  matrícula/reserva/confirmação (4.2).
+
+### Estados de candidatura
+
+`adjudicacao`: `nao-enviada`, `aguardando`, `admitido` (1ª preferência), `admitido-outra-opcao` (vaga numa opção,
+em lista nas preferidas), `lista-espera`, `nao-admitido`, `exige-acao`, `excluido`.
+`matricula`: `nao-iniciada`, `vaga-confirmada` (rótulo: pagamento a cuenta da Fase 1), `reservada`, `matriculado`
+(provisória até a conferência dos documentos).
+
+Transições validadas em `setSituacao`:
+- matrícula e visto só com vaga atribuída (`ADMITIDO` em `content/rounds.js`);
+- reserva só com `admitido-outra-opcao` (na 1ª preferência a ação é a matrícula);
+- resultado sem vaga só depois de voltar a matrícula para "Não iniciada".
+
+### O que NÃO está confirmado (e por quê)
+
+- **Oferta da Fase 1 por mestrado.** Os acordos deixam cada universidade decidir; o catálogo público do DUA devolve
+  a mesma lista (byte a byte) nas consultas das Fases 1, 2 e 3 (conferido em 13/11/2026). Fica como pendência
+  para todos, com instrução de conferir no portal ou com a universidade.
+- **Cirugía Bucal e Implantología (UGR)** e **Abogacía y Procura (Melilla)**: sem código no catálogo do DUA 2026/27;
+  canal a confirmar com o Servicio de Másteres Oficiales da UGR. **Food-H (Arqus)**: fora do DUA, canal não publicado.
+- **Vagas e preço total** não constam da ficha do DUA.
+- **Contradição resolvida:** um FAQ antigo da UNIA dizia que a lista de espera da Fase 1 passava automaticamente à fase
+  seguinte; o acordo (O1 arts. 6.6 e 9) exige confirmação expressa, e o documento oficial da UNIA de 2026/27 não repete
+  a afirmação. Vale o BOJA.
+
+### Auditoria
+
+Segunda auditoria (conformidade, uma linha por mestrado): `node scripts/audit-conformidade.mjs <dump.json> <fichas.json> <saida>`
+compara a ficha e o catálogo do DUA reconsultados com o banco de produção e com o processo aplicado pelo código.
+Matriz: `docs/auditorias/2026-11-13-matriz-conformidade.md`.
+
+`node scripts/audit-candidaturas.mjs --dump <detalhes.json> --saida <prefixo>` resolve o processo de todos os
+mestrados (o mesmo código da jornada) e grava o resumo e os problemas por mestrado. O dump é a lista pública
+`GET /api/radar/opportunities` + `GET /api/radar/opportunities/:id` de um ambiente; sem `--dump`, usa o Radar local.
+
+Testes: `tests/application-process.test.js`.
+
+<a id="doc-32"></a>
+
+## 32 — Backup e restauração
+
+**Cópia diária automática** (tarefa do Windows "Estuvia Backup", 12:30; se o computador estiver desligado, roda quando ligar). Só lê a produção.
+
+| Passo | O que acontece |
+|---|---|
+| 1. Banco | Lê todas as tabelas de entidades (a tabela antiga `estuvia_state` fica de fora: o servidor não a usa mais) |
+| 2. Restauração | Aplica as migrations e a cópia num Postgres isolado, em memória, e compara linhas, conteúdo, versão e ordem |
+| 3. Arquivos | Copia os buckets; só baixa o que mudou. Os documentos continuam cifrados |
+| 4. Gravação | `%LOCALAPPDATA%\Estuvia\backups\copia-<data>`; relê do disco, confere os hashes e restaura de novo |
+| 5. Limpeza | Apaga cópias com mais de 30 dias, mantendo sempre as 3 mais novas. Se os dados caírem de repente, não apaga nada |
+
+Se algo falhar, aparece um aviso do Windows. Registro em `backup.log`; último resultado em `backups\ultima-execucao.json`.
+
+### Instalar
+
+1. `powershell -ExecutionPolicy Bypass -File scripts\backup\instalar.ps1`
+2. No Supabase (projeto de produção): Settings → API Keys → criar uma chave **secret** só para isto, chamada `backup`. Assim ela pode ser revogada sem derrubar o site.
+3. Colar a chave em `%LOCALAPPDATA%\Estuvia\backup.env` e salvar.
+4. Primeira cópia: `schtasks /run /tn "Estuvia Backup"`.
+
+### Restaurar
+
+1. `npm run backup:restore -- --saida C:\restauracao` confere a cópia mais nova e gera `restaurar.sql` e a pasta `arquivos`. Não toca em banco nenhum.
+2. Criar um projeto Supabase **novo e vazio** e aplicar as migrations `0001` a `0004`.
+3. `psql "<conexão do projeto novo>" -v ON_ERROR_STOP=1 -f restaurar.sql`. O SQL para sem mudar nada se já houver usuários.
+4. Enviar cada pasta de `arquivos` ao bucket privado de mesmo nome.
+5. Apontar o servidor para o projeto novo com a **mesma `DOCUMENTS_KEY`**.
+
+### Limites
+
+- A `DOCUMENTS_KEY` **não** está na cópia. Sem ela, os documentos dos alunos não abrem: guarde-a num gerenciador de senhas.
+- As cópias ficam num só computador. Uma segunda cópia fora dele (disco externo cifrado) ainda depende da equipe.
+- As cópias têm dados pessoais e não são cifradas; a pasta só abre na conta do Windows que a criou.
+- Uma conta excluída some das cópias em até 30 dias, desde que as cópias diárias continuem rodando. O prazo precisa constar da política de privacidade.
+- O envio a um projeto Supabase real (passos 2 a 5) ainda não foi ensaiado; o SQL é o mesmo que a conferência executa todo dia.
 
 <a id="doc-26"></a>
 
@@ -2653,6 +3192,258 @@ Não há termo, CNPJ, cláusula ou seguro que impeça alguém de ajuizar uma aç
 - [Universidad de Granada — chamada extraordinária 2026/27, solicitação de 6 a 10 de novembro](https://saap.ugr.es/informacion/noticias/procedimiento-extraordinario)
 - [UGR — pedido de admissão a mestrados via Distrito Único Andaluz](https://www.ugr.es/destacado/admision-estudios-master-curso-2026-2027)
 
+<a id="doc-34"></a>
+
+## 34 — Estuvia AI: guia para rodar no seu PC
+
+Passo a passo para ligar a Estuvia AI (Mentor com Qwen3 local) no Windows, testado numa RTX 4060 Laptop (8 GB), i9 e 16 GB de RAM. Arquitetura e resultados: [33 — Estuvia AI](#doc-33).
+
+> Nada aqui muda a produção. O `.env` de produção, a Vercel e o `npm start` continuam iguais. A IA local só liga com `npm run dev:ai`, que lê o `.env.ai.local` (fora do git).
+
+### Resumo do dia a dia
+
+```powershell
+npm run ai:start     # sobe o Ollama em 127.0.0.1 e carrega o modelo e os embeddings na GPU
+npm run dev:ai       # Estuvia em http://localhost:3000 com o Mentor de IA (Ctrl+C para parar)
+npm run ai:status    # o que está carregado, quanto está na GPU e na RAM
+npm run ai:stop      # descarrega os modelos (libera a GPU) e encerra o Ollama
+```
+
+A IA e o servidor da Estuvia são independentes: parar o Ollama não derruba a Estuvia (o Mentor cai no Modo Guiado e avisa), e parar a Estuvia não descarrega o modelo.
+
+### 1. Instalar o Ollama
+
+```powershell
+winget install --id Ollama.Ollama -e
+```
+
+O instalador coloca o Ollama em `%LOCALAPPDATA%\Programs\Ollama` e cria um ícone na bandeja que **inicia sozinho com o Windows**. O `npm run ai:stop` encerra os dois. Se não quiser o Ollama ligado ao entrar no Windows, desative "Ollama" em Configurações → Aplicativos → Inicialização.
+
+O servidor escuta só em `127.0.0.1:11434`. Não mude `OLLAMA_HOST` para `0.0.0.0`: a API do Ollama não tem autenticação e não pode ficar exposta na rede.
+
+### 2. Baixar os modelos
+
+Comandos usados nesta máquina (GGUF oficiais da Qwen no Hugging Face; o Ollama confere o sha256 de cada arquivo):
+
+```powershell
+$o = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+& $o pull hf.co/Qwen/Qwen3-8B-GGUF:Q4_K_M            # 5,0 GB — modelo do Mentor
+& $o pull hf.co/Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0  # 0,6 GB — embeddings (RAG)
+& $o pull hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M            # 2,5 GB — opcional, para máquinas com menos VRAM
+# Nomes curtos usados pela configuração:
+& $o cp hf.co/Qwen/Qwen3-8B-GGUF:Q4_K_M qwen3:8b
+& $o cp hf.co/Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0 qwen3-embedding:0.6b
+& $o cp hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M qwen3:4b
+```
+
+Em outra rede, `ollama pull qwen3:8b` e `ollama pull qwen3-embedding:0.6b` (biblioteca oficial do Ollama) também servem.
+
+Depois, crie os modelos com o template corrigido (sem isso o raciocínio do Qwen3 vaza na resposta, ver [33](#doc-33)):
+
+```powershell
+npm run ai:start -- --no-warm
+npm run ai:setup     # cria estuvia-qwen3:8b e estuvia-qwen3:4b a partir de scripts/ai/modelfiles
+```
+
+### 3. Configurar
+
+```powershell
+copy scripts\ai\ai.env.example .env.ai.local
+```
+
+Os valores do exemplo são os medidos nesta máquina:
+
+| Variável | Valor | Por quê |
+|---|---|---|
+| `MENTOR_PROVIDER` / `MENTOR_MODEL` | `ollama` / `estuvia-qwen3:8b` | 8B teve a melhor qualidade e cabe 100% na GPU |
+| `AI_MAX_CONTEXT_TOKENS` | `8192` | o prompt real tem 3,6–4,9 mil tokens; 4096 corta as regras |
+| `AI_MAX_CONCURRENT_REQUESTS` | `1` | duas gerações ao mesmo tempo dividem a GPU de 8 GB |
+| `AI_MAX_TOOLS` | `8` | menos ferramentas = prompt menor e escolhas melhores num modelo pequeno |
+| `OLLAMA_KEEP_ALIVE` | `10m` | o modelo sai da GPU 10 min depois da última mensagem (`0` = descarrega na hora) |
+| `OLLAMA_USE_MMAP` | `false` | RAM do 8B: 2,1 GB → 0,8 GB |
+| `AI_ENABLE_RAG` / `AI_EMBED_MODEL` | `true` / `qwen3-embedding:0.6b` | busca semântica multilíngue |
+| `AI_ENABLE_MEMORY` | `true` | permite ao estudante **ativar** o histórico de conversas (continua opcional para cada um) |
+| `AI_LOCAL_ONLY` | `true` | recusa servidor de IA fora de 127.0.0.1 |
+| `AI_DAILY_TOKENS_PER_USER` | `0` | modelo local não cobra por token |
+| `MENTOR_TIMEOUT_MS` / `MENTOR_DEADLINE_MS` | `90000` / `180000` | a 1ª mensagem inclui carregar o modelo na GPU |
+
+### 4. Indexar a base (RAG)
+
+```powershell
+npm run ai:index
+```
+
+Lê ~450 trechos (FAQ, regras do DUA, processo real, manual, missões, documentos, visto, TIE, bolsas, moradia…), gera os embeddings (~22 s) e salva em `data/ai/rag-index.json`. Rode de novo quando o conteúdo mudar: só os trechos alterados são reprocessados. Pelo painel: **#/admin/ia → Reindexar base**.
+
+### 5. Iniciar e parar
+
+```powershell
+npm run ai:start     # Ollama em 127.0.0.1 + modelo e embeddings na GPU
+npm run dev:ai       # Estuvia com a IA local (porta 3000)
+```
+
+Consumo medido com tudo carregado:
+
+| | VRAM | RAM |
+|---|---|---|
+| `estuvia-qwen3:8b` (contexto 8192) | 5,06 GB (100% na GPU) | ~0,8 GB |
+| `qwen3-embedding:0.6b` | 0,96 GB (100% na GPU) | ~0,6 GB |
+| Placa inteira (com o Windows) | 7,6 de 8,2 GB | — |
+
+Se o `ai:status` mostrar menos de 100% na GPU, outro programa está usando a placa (jogos, edição de vídeo, abas pesadas). O modelo continua funcionando, só mais lento. Feche o programa ou use `MENTOR_MODEL=estuvia-qwen3:4b` (3,1 GB).
+
+Para liberar a GPU: `npm run ai:stop`, ou só descarregar e manter o Ollama no ar: `npm run ai:stop -- --keep-server`.
+
+### 6. Conversar com a Estuvia AI
+
+1. Abra http://localhost:3000, entre (ou crie uma conta) e clique no botão **Mentor** (canto inferior direito) ou vá em `#/mentor`.
+2. O selo mostra **IA ativa**, e a linha "Ambiente de testes · Ollama (estuvia-qwen3:8b)" aparece porque `AI_ENV=local`. Em produção o estudante não vê o modelo.
+3. A resposta aparece enquanto é escrita, com o status ("Consultando a base oficial da Estuvia…"), as **fontes consultadas** (data de revisão e selo "oficial"), cartões e sugestões.
+4. Alterações (agenda, missão, memória…) chegam como **proposta**: nada muda até você clicar em **Confirmar**.
+5. O relógio no topo do painel abre as conversas anteriores, se você ativou o histórico em **O que o Mentor sabe**.
+
+A 1ª mensagem depois de carregar o modelo leva mais tempo; as seguintes, de 3 a 6 s.
+
+### 6b. Voz: "eu falo, ele escreve"
+
+O botão de **microfone** no Mentor grava a sua fala e escreve o texto na caixa de mensagem. Você revisa e envia. A transcrição é **local**: whisper.cpp rodando no seu PC; o áudio não vai para nenhum serviço externo, não é gravado em disco e o texto não vai para log.
+
+Instalação (feita nesta máquina em 28/11/2026, com o sha256 conferido no GitHub e no Hugging Face):
+
+```powershell
+# 1. whisper.cpp para Windows, versão CPU com BLAS (21 MB), em %LOCALAPPDATA%\Programs\whisper.cpp
+#    https://github.com/ggml-org/whisper.cpp/releases  →  whisper-blas-bin-x64.zip (b5907)
+# 2. Modelo em %LOCALAPPDATA%\Programs\whisper.cpp\models
+#    https://huggingface.co/ggerganov/whisper.cpp  →  ggml-small-q5_1.bin (181 MB)
+#    opcional, mais preciso e mais lento: ggml-large-v3-turbo-q5_0.bin (547 MB)
+```
+
+No `.env.ai.local`: `AI_ENABLE_STT=true`, `AI_STT_URL=http://127.0.0.1:8178` e `AI_STT_MODEL=ggml-small-q5_1.bin`. O `npm run ai:start` liga o servidor de transcrição junto com o Ollama, e o `npm run ai:stop` desliga os dois. O microfone só aparece quando o serviço está no ar.
+
+**Por que na CPU:** a GPU de 8 GB já está com 7,6 GB ocupados pelo Mentor (8B + embeddings).
+
+**Medição** (linha de comando, ~12 s de fala em português, incluindo carregar o modelo): small em 3,1 s e turbo em 11,2 s; os dois transcreveram a frase de teste sem erro. Com o servidor no ar o modelo fica carregado, então cada pedido deve levar menos que isso; **essa medição ainda não foi feita**.
+
+Limites: até 60 s por gravação e 60 gravações por hora por conta. O navegador pede permissão para usar o microfone na primeira vez.
+
+Em produção a Vercel bloqueia o microfone (`Permissions-Policy: microphone=()` no `vercel.json`) e não há servidor de transcrição. Para ligar lá, troque para `microphone=(self)` e aponte `AI_STT_URL` para um whisper-server atrás de proxy com chave (`AI_STT_API_KEY`), como o Ollama no [35](#doc-35).
+
+### 7. Painel do administrador
+
+`#/admin/ia` (conta do `ADMIN_EMAIL`): Ollama, modelos carregados (GPU × RAM), GPU, tempos (média, p95), RAG, fila, guardas acionadas, base indexada, **Reindexar base**, **Liberar GPU** e **Testar a IA** (a pergunta roda com a conta do admin).
+
+### 8. Testes
+
+```powershell
+npm test                              # tudo, inclusive tests/estuvia-ai.test.js (Ollama falso, sem GPU)
+npm run ai:eval                       # qualidade com o modelo real: 17 cenários (precisa do ai:start)
+npm run ai:eval -- estuvia-qwen3:4b   # mesmo teste com outro modelo
+npm run ai:eval-embeddings            # compara BM25 × embeddings e calibra o limiar do "não sei"
+npm run ai:bench                      # VRAM/RAM, tokens/s e carga por modelo e janela de contexto
+```
+
+`ai:eval` usa um banco temporário: não toca o `data/db.json`. Resultados em `data/ai/`.
+
+### Problemas conhecidos
+
+**`ollama pull qwen3:8b` falha com `x509: certificate signed by unknown authority`.** Nesta rede, o endereço de download da biblioteca do Ollama (`*.r2.cloudflarestorage.com`) recebe um certificado falso ("Packetland / core1.netops.test"). Algo entre o PC e a internet (roteador, provedor ou filtro) intercepta esse domínio. O `registry.ollama.ai` e o Hugging Face passam com certificados legítimos. **Não desligue a verificação TLS.** Use os comandos `hf.co/...` do passo 2 e, se puder, investigue o filtro da rede: um certificado falso num domínio de nuvem é sinal de interceptação.
+
+**O Mentor responde "A IA está indisponível agora".** Rode `npm run ai:status`. Se o Ollama estiver fora do ar, use `npm run ai:start`. Se o modelo não estiver na lista, faça os passos 2 e o `ai:setup`.
+
+**Respostas lentas (> 20 s).** Veja a % na GPU no `ai:status`. Opções diferentes de carga (`use_mmap`, `num_ctx`) entre chamadas fazem o Ollama recarregar o modelo: use sempre os comandos `npm run ai:*`, que leem o mesmo `.env.ai.local`.
+
+**O raciocínio em inglês aparece na resposta ("Okay, the user…").** Você está usando `qwen3:8b` em vez de `estuvia-qwen3:8b`. Rode `npm run ai:setup`.
+
+<a id="doc-35"></a>
+
+## 35 — Estuvia AI: migração para servidor dedicado
+
+Hoje tudo roda no PC de desenvolvimento ([34](#doc-34)). Este guia mostra o que muda para atender estudantes reais com um servidor de inferência dedicado, **sem reescrever o Mentor, o RAG nem o frontend**.
+
+### Peças e onde cada uma fica
+
+| Peça | Hoje (PC) | Servidor dedicado | Interface que não muda |
+|---|---|---|---|
+| Aplicação (Express) | `npm run dev:ai` | Vercel (como hoje) ou VM própria | `/api/mentor/*` |
+| Servidor de inferência | Ollama em 127.0.0.1 | VM com GPU: Ollama ou vLLM | `chat({ system, messages, tools, signal, onDelta })` (`server/mentor/providers/`) |
+| Banco de dados | JSON local | Supabase (como hoje em produção) | `store.js` |
+| Base vetorial | `data/ai/rag-index.json` | Arquivo no servidor da aplicação, ou pgvector no Supabase | `loadIndex` / `buildIndex` / `nearest` (`server/ai/rag/vectors.js`) |
+| Documentos dos estudantes | Disco/Supabase Storage | Supabase Storage (como hoje) | **Nunca vão para o modelo** |
+
+### 1. Servidor de inferência
+
+Recomendado: VM Linux com GPU de 24 GB (L4, A10G ou RTX 4090). Cabem o Qwen3 8B (ou 14B), os embeddings e várias conversas em paralelo. Com 8B e 24 GB, `OLLAMA_NUM_PARALLEL=4` atende 4 estudantes ao mesmo tempo.
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull qwen3:8b && ollama pull qwen3-embedding:0.6b
+ollama create estuvia-qwen3:8b -f scripts/ai/modelfiles/estuvia-qwen3-8b.Modelfile
+# /etc/systemd/system/ollama.service.d/override.conf
+#   Environment=OLLAMA_HOST=127.0.0.1:11434 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0
+#   Environment=OLLAMA_NUM_PARALLEL=4 OLLAMA_MAX_LOADED_MODELS=2 OLLAMA_KEEP_ALIVE=-1
+```
+
+**O Ollama não tem autenticação: nunca o exponha direto.** Coloque na frente um proxy HTTPS com chave (Caddy ou nginx), aceitando só o IP ou a rede da aplicação:
+
+```
+ia.estuvia.exemplo {
+  @semchave not header Authorization "Bearer {env.ESTUVIA_AI_KEY}"
+  respond @semchave 401
+  reverse_proxy 127.0.0.1:11434
+}
+```
+
+Para mais carga, troque o Ollama por **vLLM** (lotes contínuos, bem mais conversas por GPU). O Mentor fala com ele pelo provedor compatível com OpenAI:
+
+```
+MENTOR_PROVIDER=vllm
+MENTOR_BASE_URL=https://ia.estuvia.exemplo/v1
+MENTOR_API_KEY=...            # a chave do proxy
+MENTOR_MODEL=Qwen/Qwen3-8B
+AI_COMPACT=true               # servidor remoto, mas modelo pequeno: mantém o modo compacto
+```
+
+### 2. Configuração da aplicação
+
+```
+AI_ENV=production
+MENTOR_PROVIDER=ollama
+MENTOR_MODEL=estuvia-qwen3:8b
+OLLAMA_BASE_URL=https://ia.estuvia.exemplo
+AI_LOCAL_ONLY=false               # agora o servidor de IA é remoto
+AI_ENABLE_RAG=true
+AI_ENABLE_MEMORY=true             # só depois de atualizar a política de privacidade (abaixo)
+AI_MAX_CONCURRENT_REQUESTS=4      # = OLLAMA_NUM_PARALLEL por instância da aplicação
+AI_MAX_CONTEXT_TOKENS=8192
+AI_DAILY_TOKENS_PER_USER=300000   # mesmo sem custo por token, limita abuso
+```
+
+Com o proxy, defina também `OLLAMA_API_KEY=<a chave do proxy>`: o Mentor, os embeddings e o painel enviam `Authorization: Bearer …` em toda chamada. A chave fica só no backend.
+
+Na Vercel, a fila (`AI_MAX_CONCURRENT_REQUESTS`) vale **por instância**. Com várias instâncias, o limite real fica no servidor de inferência (`OLLAMA_NUM_PARALLEL` ou o lote do vLLM). O tempo da função precisa cobrir o `MENTOR_DEADLINE_MS`.
+
+### 3. Base vetorial
+
+O índice em arquivo serve até alguns milhares de trechos (busca exata em ~1 ms). Duas opções:
+
+- **Arquivo no deploy (mais simples):** rode `npm run ai:index` no build com acesso ao servidor de embeddings e publique `data/ai/rag-index.json` junto com a aplicação (`AI_INDEX_FILE`).
+- **pgvector no Supabase (quando a base crescer):** tabela `ai_chunks(id text primary key, versao text, embedding vector(1024), atualizado_em timestamptz)` com índice HNSW. Reimplemente `loadIndex`/`nearest` em `vectors.js` com a mesma assinatura. `search.js` e o Mentor não mudam. A migração é aditiva: não altera tabelas existentes.
+
+### 4. Privacidade e LGPD antes de abrir para estudantes
+
+- **Histórico de conversas:** a política atual diz que o Mentor não grava conversas. Ele continua opcional e desligado por padrão, mas atualize a política (finalidade, retenção de `AI_MEMORY_RETENTION_DAYS`, como apagar) antes de `AI_ENABLE_MEMORY=true` em produção.
+- **Operador de dados:** se o servidor de inferência for de terceiros (nuvem com GPU), ele trata o contexto do estudante. Registre-o como operador e escolha região (UE/Brasil) compatível com a política.
+- **Logs:** o Ollama e o vLLM não registram prompts por padrão. Mantenha assim (sem `OLLAMA_DEBUG`). A Estuvia só registra números e erros técnicos.
+
+### 5. Checklist de virada
+
+1. Servidor de inferência no ar, atrás de proxy HTTPS com chave e firewall.
+2. `npm run ai:eval` apontando para o servidor novo: qualidade igual ou melhor que a do PC.
+3. Teste de carga: N conversas simultâneas, p95 do painel abaixo de 15 s.
+4. Variáveis na Vercel (ou na VM) e reindexação.
+5. Painel **#/admin/ia**: Ollama no ar, modelo 100% na GPU, nenhuma queda para o Modo Guiado.
+6. Plano de volta: tirar `MENTOR_PROVIDER` devolve o Mentor ao Modo Guiado na hora, sem deploy de código.
+
 ---
 
 <a id="parte-5"></a>
@@ -2661,21 +3452,36 @@ Não há termo, CNPJ, cláusula ou seguro que impeça alguém de ajuizar uma aç
 
 <a id="doc-09"></a>
 
-## 09 — Roteiro de apresentação (≈10 min)
+## 09 — Roteiro de apresentação (≈ 7 min)
 
-**Preparação:** `npm install && npm start`, janela anônima em `http://localhost:3000`. (Com `ANTHROPIC_API_KEY` o Mentor usa o Claude; sem ela, responde com a base verificada — apresente isso como resiliência.)
+Caminho percorrido em 24/11/2026 num navegador automatizado, com uma aluna fictícia. Os tempos de fala são estimativas.
 
-1. **Problema (30 s).** Dezenas de sites, prazos e documentos; um erro custa meses.
-2. **Cadastro + onboarding (1 min).** 6 etapas (origem, formação, idiomas, orçamento, destino, documentos) com o resumo "Seu perfil até agora" se atualizando. No destino, escolha a UGR e, em "Já sei qual mestrado quero", um mestrado do Radar. Mostre a revisão e o resultado real: rodada inicial, missões não aplicáveis, progresso reconhecido.
-3. **Início (1 min).** Hero da jornada, progresso, **alertas inteligentes**, Agenda AI, prazos, finanças.
-4. **Minhas Jornadas → Rodadas (1 min).** Cards com capa e "Acessar Rodadas"; cards de rodada com estado e %; trilha F de financiamento.
-5. **Trilha (1 min).** Zigue-zague, "Você está aqui", bloqueios por dependência, botão "Continuar minha jornada".
-6. **Conteúdo da missão (2 min).** Abra 1.2: cards → Documentos e checklist (marque objetivos) → Executar → "Concluí" → confirmação. Volte à trilha: o nó ficou verde. Abra 6.1 e 9.4 para mostrar **cards diferentes por tipo**.
-7. **Decisão externa (1 min).** Em Rodadas → Situação: "Admitido(a)". A 4.1 vira **crítica**; a Agenda sugere replanejar.
-8. **Financiamento (1 min).** Registre €3.000: aparece o déficit e os caminhos; salve uma bolsa (tarefas criadas); marque como concedida e veja o simulador mudar.
-9. **Agenda AI (1 min).** "Organizar minha semana com IA" → proposta tracejada → Aprovar → arraste um bloco.
-10. **Mentor (30 s).** "Não tenho dinheiro suficiente" → resposta com números reais e ações que exigem clique.
-11. **Fecho (30 s).** Segurança (senhas scrypt, CSRF, CSP, sem documentos no servidor), 42 testes, próximos passos (banco, catálogo verificado, notificações).
+**Preparação (na véspera):**
+- Crie uma conta de aluno de demonstração, faça o onboarding com o Máster en Gestión y Tecnologías de Procesos de Negocio (UGR) e conclua a Rodada 1. Não use dados de pessoas reais.
+- Em Financiamento, preencha moradia, matrícula, passagem e seguro: sem isso a tela mostra "Estimativa parcial".
+- Abra as telas uma vez antes, para o servidor já estar acordado (a primeira carga pode levar alguns segundos).
+- Para reunião em espanhol, troque o idioma para Español antes de começar: as telas deste roteiro foram conferidas nesse idioma em 24/11/2026. O conteúdo detalhado de outras missões e o inglês ainda têm partes em português.
+
+| # | Tela | O que fazer | Tempo |
+|---|---|---|---|
+| 1 | Página inicial | Só o topo: a promessa e o mini-passo jogável | 0:40 |
+| 2 | Entrar → Início | Mostrar que há **um** próximo passo | 0:20 |
+| 3 | Minha jornada | As 8 rodadas; abrir a Rodada 2 | 1:00 |
+| 4 | Missão | Marcar os itens → **Sim, fiz isso: concluir** | 0:45 |
+| 5 | Mais → Mestrados | **Seu mestrado** (no topo) → **Ver detalhes**: os dois códigos do DUA, pesos e requisitos | 1:00 |
+| 6 | Documentos | Carteira por etapa, o que falta | 0:30 |
+| 7 | Financiamento | Custo × comprovação do visto, separados | 0:40 |
+| 8 | Agenda | **Organizar semana** → **Aprovar** | 0:40 |
+| 9 | Mentor | "¿Qué hago ahora?" e "¿Cuánto tengo que acreditar para el visado?" (ou as mesmas perguntas em português) | 0:40 |
+| 10 | Painel (conta admin) | Ficha de acompanhamento da aluna | 1:00 |
+
+**Pule na demonstração:** Radar (o ciclo 2027/28 ainda não foi publicado, então quase tudo aparece como "Não anunciado"), aba Eventos do painel, páginas Privacidade e Termos (ainda são rascunho).
+
+**O que não afirmar:**
+- Não há vínculo com a Junta de Andalucía, o DUA ou a universidade.
+- As vagas da Fase 1 por mestrado não têm fonte pública conhecida.
+- O Mentor roda em Modo Guiado, sem modelo de linguagem, até a chave da IA ser configurada.
+- Ainda não há estudantes reais usando a plataforma (beta fechado previsto para 15/12/2026).
 
 <a id="doc-10"></a>
 

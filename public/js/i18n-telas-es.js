@@ -197,6 +197,7 @@ const ES = {
   'Minha candidatura': 'Mi solicitud',
   'Diploma de graduação': 'Título de grado',
   'Precisa de apostilamento': 'Necesita apostilla',
+  'Pronto · apostila pendente': 'Listo · apostilla pendiente',
   'Declaração oficial da escala de notas': 'Certificado oficial de la escala de notas',
   'Não iniciado': 'Sin empezar',
   'Declaração de que a graduação permite acesso à pós-graduação no Brasil': 'Declaración de que el título da acceso a posgrado en Brasil',

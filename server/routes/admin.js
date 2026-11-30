@@ -4,13 +4,20 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isoDate } from './validators.js';
 import { users, audit, newId } from '../store.js';
-import { requireAuth, requireAdmin, isAdmin, ROLES, authUserLimiter, verifyPassword, clientInfo } from '../security.js';
+import { requireAuth, requireAdmin, isAdmin, isModerator, ROLES, authUserLimiter, verifyPassword, clientInfo } from '../security.js';
+import { isRadarAdmin } from './radar-admin.js';
 import { config } from '../config.js';
 import { emailEnabled, sendEmail } from '../email.js';
 import { RESET_TTL_MS, newResetToken, resetLink } from '../password-reset.js';
 import { usageReport, userUsage, moduleLabel } from '../usage.js';
 import { studentRow, studentReport, enrollmentOverview } from '../admin-student.js';
-import { aiStatus, checkAI } from '../ai-health.js';
+import { aiStatus, aiStatusFull, checkAI } from '../ai-health.js';
+import { handleMessage } from '../mentor/orchestrator.js';
+import { getProvider, resetProvider } from '../mentor/providers/index.js';
+import { unloadModel } from '../ai/ollama-status.js';
+import { buildIndex } from '../ai/rag/vectors.js';
+import { searchKnowledge } from '../ai/rag/search.js';
+import { aiConfig } from '../ai/config.js';
 import { systemStatus } from '../system-status.js';
 import { requestStats, recentLogs } from '../ops.js';
 import { DOCUMENTS } from '../content/documents.js';
@@ -46,7 +53,7 @@ function summary(u) {
     avatar: p.avatar || '🎓',
     createdAt: u.createdAt,
     lastSeenAt: u.lastSeenAt || null,
-    online: ago(u.lastSeenAt) < ONLINE_MS,
+    online: !u.blocked && ago(u.lastSeenAt) < ONLINE_MS,
     modulo: u.currentModule ? moduleLabel(u.currentModule) : null,
     visitas: u.visits || 0,
     diasAtivos: (u.activeDays || []).length,
@@ -56,7 +63,8 @@ function summary(u) {
     documentos: Object.keys(u.documents || {}).length,
     onboarding: !!p.onboardingConcluido,
     admin: isAdmin(u),
-    papel: u.role || 'estudante',
+    // Papel efetivo: o gravado pelo admin ou, fora de produção, o que vem do e-mail no .env.
+    papel: u.role || (isModerator(u) ? 'moderador' : isRadarAdmin(u) ? 'radar' : 'estudante'),
     bloqueado: !!u.blocked,
   };
 }
@@ -86,7 +94,7 @@ router.get('/overview', (req, res) => {
   res.json({
     totais: {
       usuarios: all.length,
-      online: count((u) => ago(u.lastSeenAt) < ONLINE_MS),
+      online: count((u) => !u.blocked && ago(u.lastSeenAt) < ONLINE_MS),
       ativos24h: count((u) => ago(u.lastSeenAt) < DAY),
       ativos7d: count((u) => ago(u.lastSeenAt) < 7 * DAY),
       ativos30d: count((u) => ago(u.lastSeenAt) < 30 * DAY),
@@ -102,7 +110,7 @@ router.get('/overview', (req, res) => {
     dias,
     uso: usageReport(periodo),
     ipsSuspeitos: Object.entries(byIp).filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([ip, tentativas]) => ({ ip, tentativas })),
-    online: all.filter((u) => ago(u.lastSeenAt) < ONLINE_MS).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt)).map(summary),
+    online: all.filter((u) => !u.blocked && ago(u.lastSeenAt) < ONLINE_MS).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt)).map(summary),
     eventos: audit.recent(150).map(withEmail),
   });
 });
@@ -134,15 +142,66 @@ router.get('/users', (req, res) => {
     alertas: (a, b) => Number(b.alertaAlto) - Number(a.alertaAlto) || b.alertas - a.alertas,
     cadastro: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
   };
-  res.json({ users: list.sort(by[ordem]), filtro, ordem });
+  // Paginação: a lista inteira pesa (e trava a tela) quando passa de algumas centenas de alunos.
+  const limite = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limite ?? ''), 10) || 50));
+  const inicio = Math.max(0, Number.parseInt(String(req.query.inicio ?? ''), 10) || 0);
+  const ordenada = list.sort(by[ordem]);
+  res.json({ users: ordenada.slice(inicio, inicio + limite), total: ordenada.length, inicio, limite, filtro, ordem });
 });
 
 // Status da IA (chaves, uso, erros) e teste real de conexão.
-router.get('/ai', (req, res) => res.json(aiStatus()));
+router.get('/ai', async (req, res) => res.json(await aiStatusFull()));
 router.post('/ai/check', async (req, res) => {
+  resetProvider(); // relê MENTOR_PROVIDER/MENTOR_MODEL (troca de modelo sem reiniciar o servidor)
   const result = await checkAI();
   await audit.log({ action: 'admin-ai-check', userId: req.user.id, mentorOk: result.mentor.ok, assistenteOk: result.assistente.ok });
-  res.json({ ...result, status: aiStatus() });
+  res.json({ ...result, status: await aiStatusFull() });
+});
+
+// Testar a Estuvia AI pelo painel: a mensagem roda no Mentor COM A CONTA DO ADMIN (nunca na de um estudante).
+// Volta a resposta, o tempo, as ferramentas usadas e os trechos recuperados. O texto não vai para nenhum log.
+const aiTestLimiter = authUserLimiter;
+router.post('/ai/test', aiTestLimiter, async (req, res) => {
+  const parsed = z.object({ mensagem: z.string().trim().min(2).max(1500) }).strict().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Escreva uma pergunta de teste (2 a 1500 caracteres).' });
+  const t0 = Date.now();
+  const eventos = [];
+  const [reply, busca] = await Promise.all([
+    handleMessage(req.user, { mensagem: parsed.data.mensagem, contexto: { tela: 'admin' }, historico: [] }, { onEvent: (e) => { if (e.tipo !== 'delta') eventos.push({ tipo: e.tipo, nome: e.nome || null, ms: Date.now() - t0 }); } }),
+    searchKnowledge(parsed.data.mensagem, { k: 4 }),
+  ]);
+  await audit.log({ action: 'admin-ai-test', userId: req.user.id, modo: reply.modo, ms: Date.now() - t0 });
+  res.json({
+    ms: Date.now() - t0, modo: reply.modo, provedor: getProvider().nome, aviso: reply.aviso || null, texto: reply.texto,
+    ferramentas: reply.ferramentas || [], fontes: reply.fontes || [], proposta: reply.proposta ? { titulo: reply.proposta.titulo, passos: reply.proposta.passos.length } : null, eventos,
+    recuperacao: { modo: busca.modoBusca, ms: busca.buscaMs, encontrou: busca.encontrou, trechos: busca.trechos.map((t) => ({ id: t.id, titulo: t.titulo, categoria: t.categoriaLabel, oficial: t.oficial, similaridade: t.similaridade, metodo: t.metodo, desatualizado: t.desatualizado })) },
+  });
+});
+
+// Libera a GPU: descarrega o modelo do Mentor (ele volta a carregar na próxima mensagem).
+router.post('/ai/unload', async (req, res) => {
+  const p = getProvider();
+  if (p.id !== 'ollama') return res.status(400).json({ error: 'Só se aplica ao provedor Ollama.' });
+  try {
+    await unloadModel(p.modelo);
+    if (aiConfig().enableRag) await unloadModel(aiConfig().embedModel).catch(() => {});
+    await audit.log({ action: 'admin-ai-unload', userId: req.user.id });
+    res.json({ ok: true, status: await aiStatusFull() });
+  } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+// Reindexa a base de conhecimento (incremental: só os trechos novos ou alterados geram embedding).
+let indexing = false;
+router.post('/ai/index', async (req, res) => {
+  if (indexing) return res.status(409).json({ error: 'Já existe uma indexação em andamento.' });
+  indexing = true;
+  try {
+    const stats = await buildIndex();
+    await audit.log({ action: 'admin-ai-index', userId: req.user.id, novos: stats.novos, total: stats.total });
+    res.json({ ok: true, stats, status: await aiStatusFull() });
+  } catch (err) {
+    res.status(502).json({ error: `Indexação falhou: ${err.message}` });
+  } finally { indexing = false; }
 });
 
 // Status do sistema (serviços e chaves) + métricas de requisições; ?check=1 testa cada serviço de verdade.
@@ -202,7 +261,7 @@ router.post('/users/:id/role', async (req, res) => {
   if (isAdmin(target)) return res.status(400).json({ error: 'O papel do administrador não pode ser alterado por aqui.' });
   const anterior = target.role || 'estudante';
   const user = await users.update(target.id, (u) => {
-    if (parsed.data.papel === 'estudante') delete u.role; else u.role = parsed.data.papel;
+    u.role = parsed.data.papel; // "estudante" fica gravado para também anular o papel vindo do e-mail
     if (anterior !== parsed.data.papel) u.tokenVersion += 1; // a sessão aberta passa a refletir o novo papel
   });
   if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' }); // excluído durante a requisição
@@ -222,7 +281,9 @@ router.post('/users/:id/notes', async (req, res) => {
   res.status(201).json({ notas: user.adminNotes.slice().reverse() });
 });
 router.delete('/users/:id/notes/:noteId', async (req, res) => {
-  if (!users.findById(req.params.id)) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  const alvo = users.findById(req.params.id);
+  if (!alvo) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (!(alvo.adminNotes || []).some((n) => n.id === req.params.noteId)) return res.status(404).json({ error: 'Anotação não encontrada.' });
   const user = await users.touch(req.params.id, (u) => { u.adminNotes = (u.adminNotes || []).filter((n) => n.id !== req.params.noteId); });
   if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' }); // excluído durante a requisição
   await audit.log({ action: 'admin-note-removed', userId: req.user.id, targetId: req.params.id });

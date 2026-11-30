@@ -17,7 +17,8 @@ import {
 const router = Router();
 const adminEmails = () => (process.env.RADAR_ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 // Papel "radar" (concedido no painel admin) ou "admin". A lista de e-mails só vale fora de produção.
-export const isRadarAdmin = (user) => ['admin', 'radar'].includes(user?.role) || (config.emailRoles && adminEmails().includes(String(user?.email || '').toLowerCase()));
+// O e-mail em RADAR_ADMIN_EMAILS só vale enquanto o admin não definiu um papel para a conta.
+export const isRadarAdmin = (user) => (user?.role ? ['admin', 'radar'].includes(user.role) : Boolean(config.emailRoles && adminEmails().includes(String(user?.email || '').toLowerCase())));
 
 router.use(requireAuth, (req, res, next) => {
   if (!isRadarAdmin(req.user)) return res.status(403).json({ error: 'Área restrita à equipe do Radar.' });

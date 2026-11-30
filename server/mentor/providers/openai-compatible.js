@@ -3,6 +3,7 @@
 // Gemini e outros podem entrar como novos arquivos com a mesma interface (ver providers/index.js).
 // Modelos locais evitam custo por mensagem, mas exigem hardware/hospedagem com GPU — avalie antes.
 import { providerTimeoutMs } from './index.js';
+import { isLoopbackUrl } from '../../ai/config.js';
 
 /** @param {{ baseUrl?: string, apiKey?: string, model?: string, fetchImpl?: typeof fetch }} [opts] */
 export function openAICompatibleProvider({ baseUrl, apiKey, model, fetchImpl = globalThis.fetch } = {}) {
@@ -24,6 +25,10 @@ export function openAICompatibleProvider({ baseUrl, apiKey, model, fetchImpl = g
     id: 'openai-compatible',
     nome: `Modelo compatível (${model})`,
     disponivel: true,
+    baseUrl,
+    modelo: model,
+    // Servidor local (LM Studio, vLLM, /v1 do Ollama) = modelo pequeno: modo compacto. AI_COMPACT=true/false força.
+    compacto: process.env.AI_COMPACT ? process.env.AI_COMPACT === 'true' : isLoopbackUrl(baseUrl),
     async chat({ system, messages, tools, signal }) {
       // Sem prazo, um servidor travado prenderia a requisição do estudante indefinidamente.
       const res = await fetchImpl(url, {

@@ -165,15 +165,15 @@ export function MissionContent(m, ctx) {
     },
     comparador: {
       titulo: 'Comparador de anúncios', desc: 'Suas opções de moradia por custo total mensal.', ic: 'home2', cor: 'azul',
-      render: () => Housing('comparar'),
+      render: () => Housing('comparar', journey.id),
     },
     custos: {
       titulo: 'Custos e despesas', desc: 'Aluguel, caução e despesas, integrado ao orçamento.', ic: 'euro', cor: 'verde',
-      render: () => Housing('custos'),
+      render: () => Housing('custos', journey.id),
     },
     seguranca: {
       titulo: 'Checklist de segurança', desc: 'Verificação antifraude de cada anúncio.', ic: 'shield', cor: 'rosa',
-      render: () => Housing('seguranca'),
+      render: () => Housing('seguranca', journey.id),
     },
   };
 
@@ -451,8 +451,8 @@ async function Scholarships({ elegibilidade = false, comparar = false } = {}) {
     h('a', { class: 'btn btn-cta', href: '#/financiamento#bolsas' }, 'Gerenciar candidaturas a bolsas', icon('arrow', { size: 14 })));
 }
 
-async function Housing(mode) {
-  const d = await api.get('/living');
+async function Housing(mode, jid) {
+  const d = await api.get(`/living?journeyId=${encodeURIComponent(jid)}`);
   const opts = d.housing.filter((x) => x.status !== 'descartada');
   if (!opts.length) return h('div', { class: 'stack' }, h('p', {}, 'Você ainda não cadastrou opções de moradia.'), h('a', { class: 'btn btn-cta', href: '#/novo-lar' }, 'Cadastrar no Meu novo lar'));
   const total = (x) => (x.aluguel || 0) + (x.adicionais || 0);

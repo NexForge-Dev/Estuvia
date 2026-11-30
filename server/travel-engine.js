@@ -148,7 +148,7 @@ export function computeTravel(user, jid, now = new Date()) {
     }));
     etapas.push({
       ordem: etapas.length + 1, de: cidade || 'Destino', para: moradia ? `Minha moradia: ${moradia.nome}${moradia.bairro ? ` (${moradia.bairro})` : ''}` : 'Minha moradia', meio: 'local',
-      rotulo: tr.chegada.meio ? { onibus: 'Ônibus urbano', taxi: 'Táxi', ape: 'A pé', carro: 'Carona / aplicativo', metro: 'Metrô' }[tr.chegada.meio] || 'Transporte local' : 'Transporte local',
+      rotulo: tr.chegada.meio ? { onibus: 'Ônibus urbano', trem: 'Trem', taxi: 'Táxi', ape: 'A pé', carro: 'Carona / aplicativo', metro: 'Metrô' }[tr.chegada.meio] || 'Transporte local' : 'Transporte local',
       data: null, horario: null, operador: null, custo: num(chosen?.transporteLocal), moeda: chosen?.moeda || 'EUR', status: moradia ? 'planejado' : 'a-definir',
     });
     itinerario = { percurso: chosenTpl?.nome || chosen?.rota, etapas, completo: Boolean(chosen?.dataViagem && moradia) };

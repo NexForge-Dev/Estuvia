@@ -4,6 +4,7 @@ import { h } from '../ui.js';
 import { skeletonLines } from '../motion.js';
 import { icon } from '../icons.js';
 import { api } from '../api.js';
+import { programName } from './common.js';
 
 const TONE = {
   declarado: ['Atende (declarado)', 'ok'], 'pref-alta': ['Preferência alta', 'ok'], 'pref-media': ['Preferência média', 'ok'],
@@ -61,7 +62,7 @@ export function ChoicesCompare() {
     const sem = opcoes.filter((o) => o.indisponivel).length;
     box.append(...[
       h('div', { class: 'table-wrap' }, h('table', { class: 'cmp cmp-choices' },
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Opção'), validas.map((o) => h('th', { scope: 'col' }, h('span', { class: 'cmp-pos' }, String(o.posicao)), ' ', o.nome)))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Opção'), validas.map((o) => h('th', { scope: 'col' }, h('span', { class: 'cmp-pos' }, String(o.posicao)), ' ', programName(o.nome))))),
         h('tbody', {}, ROWS.map(([label, cell]) => h('tr', {}, h('th', { scope: 'row' }, label), validas.map((o) => h('td', {}, cell(o)))))))),
       sem ? h('p', { class: 'muted small' }, `${sem} opção(ões) não estão mais no catálogo e ficaram de fora.`) : null,
       h('p', { class: 'hint' }, 'A comparação usa a ficha de cada máster no DUA e o que você declarou no perfil. Ela não ordena por você e não garante admissão: a ordem de preferência é sua e a decisão é da universidade.'),

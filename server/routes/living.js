@@ -27,7 +27,7 @@ const housingSchema = z.object({
   nome: z.string().trim().min(1).max(100),
   tipo: z.enum(Object.keys(HOUSING_TYPES)),
   bairro: z.string().trim().max(100).optional(),
-  aluguel: money,
+  aluguel: z.number().positive('Informe o aluguel mensal (maior que zero).').max(1_000_000),
   caucao: money.nullable().optional(),
   inclusas: z.string().trim().max(200).optional(),
   contasIncluidas: z.boolean().optional(),
@@ -120,6 +120,7 @@ router.put('/housing/:id', async (req, res) => {
 });
 
 router.delete('/housing/:id', async (req, res) => {
+  if (!(req.user.housing || []).some((x) => x.id === req.params.id)) return res.status(404).json({ error: 'Opção não encontrada.' });
   const user = await updateUser(req.user.id, (u) => { ensureFinance(u); u.housing = u.housing.filter((x) => x.id !== req.params.id); });
   res.json(reply(user, req.query.journeyId));
 });
@@ -153,7 +154,7 @@ router.post('/travel/routes', async (req, res) => {
   // Mesmo limite das cotações em /travel/quotes (as duas rotas gravam em user.travel.opcoes).
   if ((req.user.travel?.opcoes || []).length >= 20) return res.status(409).json({ error: 'Limite de cotações atingido.' });
   const user = await updateUser(req.user.id, (u) => { ensureFinance(u); u.travel.opcoes.push({ id: newId(), moeda: 'EUR', escolhida: false, cotadoEm: new Date().toISOString().slice(0, 10), ...parsed.data }); });
-  res.status(201).json(reply(user));
+  res.status(201).json(reply(user, req.query.journeyId));
 });
 
 router.put('/travel/routes/:id', async (req, res) => {
@@ -164,12 +165,13 @@ router.put('/travel/routes/:id', async (req, res) => {
     if (parsed.data.escolhida) u.travel.opcoes.forEach((o) => { o.escolhida = false; });
     Object.assign(u.travel.opcoes.find((o) => o.id === req.params.id), parsed.data);
   });
-  res.json(reply(user));
+  res.json(reply(user, req.query.journeyId));
 });
 
 router.delete('/travel/routes/:id', async (req, res) => {
+  if (!(req.user.travel?.opcoes || []).some((o) => o.id === req.params.id)) return res.status(404).json({ error: 'Rota não encontrada.' });
   const user = await updateUser(req.user.id, (u) => { ensureFinance(u); u.travel.opcoes = u.travel.opcoes.filter((o) => o.id !== req.params.id); });
-  res.json(reply(user));
+  res.json(reply(user, req.query.journeyId));
 });
 
 router.put('/travel/arrival', async (req, res) => {
@@ -182,7 +184,7 @@ router.put('/travel/arrival', async (req, res) => {
   }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados inválidos.' });
   const user = await updateUser(req.user.id, (u) => { ensureFinance(u); u.travel.chegada = { ...u.travel.chegada, ...parsed.data }; });
-  res.json(reply(user));
+  res.json(reply(user, req.query.journeyId));
 });
 
 export { routeTotal };

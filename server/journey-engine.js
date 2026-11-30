@@ -526,15 +526,21 @@ export function computeJourney(user, jr, now = new Date()) {
 // Próxima missão: crítica → prazo mais próximo → atenção → em andamento → disponível; depois prioridade e ordem.
 function recommend(all) {
   const candidates = all.filter((m) => ['atencao', 'em-andamento', 'disponivel'].includes(m.status) && !(m.opcional && m.objetivosFeitos === 0));
+  // Prazo oficial perto (até 30 dias) passa na frente de tudo; o mais próximo primeiro.
+  const URGENTE = 30;
+  const dias = (m) => { const d = m.prazo?.diasRestantes; return typeof d === 'number' && d <= URGENTE ? d : Infinity; };
   candidates.sort((a, b) => {
-    if ((a.prioridade === 'critica') !== (b.prioridade === 'critica')) return a.prioridade === 'critica' ? -1 : 1;
-    const da = a.prazo?.diasRestantes ?? Infinity;
-    const db = b.prazo?.diasRestantes ?? Infinity;
+    const da = dias(a);
+    const db = dias(b);
     if (da !== db) return da - db;
-    // Sem urgência, segue a ordem do caminho: uma missão de rodada adiantada com objetivo automático já
-    // cumprido (ex.: 5.1, estado no perfil) não passa na frente da rodada em que o estudante está.
-    // Dentro da rodada, a numeração (1.2 antes de 1.5): objetivos automáticos não contam como "começada".
+    // Sem urgência, segue a ordem do caminho: uma missão de rodada adiantada (ex.: 4.1 crítica, ou 5.1 com o
+    // estado já no perfil) não passa na frente da rodada em que o estudante está, senão a tela mostra
+    // "Rodada 1" e manda fazer a 4.1. Dentro da rodada: crítica primeiro, depois a numeração.
     if (a.rodada !== b.rodada) return a.rodada - b.rodada;
+    if ((a.prioridade === 'critica') !== (b.prioridade === 'critica')) return a.prioridade === 'critica' ? -1 : 1;
+    const pa = a.prazo?.diasRestantes ?? Infinity;
+    const pb = b.prazo?.diasRestantes ?? Infinity;
+    if (pa !== pb) return pa - pb;
     if ((a.status === 'atencao') !== (b.status === 'atencao')) return a.status === 'atencao' ? -1 : 1;
     return String(a.label).localeCompare(String(b.label), undefined, { numeric: true });
   });

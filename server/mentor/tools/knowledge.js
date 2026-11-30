@@ -2,20 +2,26 @@
 import { z } from 'zod';
 import { computeJourney } from '../../journey-engine.js';
 import { consulateForState, consulateResult, CONSULATE_LIST_URL, UF_NOMES } from '../../content/places.js';
-import { retrieve, publicChunk } from '../knowledge.js';
-import { addNote, resolveNote, openNotes } from '../memory.js';
+import { searchKnowledge } from '../../ai/rag/search.js';
+import { CATEGORIES, ensureCorpusRegistered } from '../../ai/rag/corpus.js';
+import { addNote, resolveNote, openNotes, sensitiveReason, NOTE_TYPES } from '../memory.js';
 import { defineTool, ToolError, pickJourney } from './core.js';
 import { matchDocument } from '../parse.js';
 
+// Regras do DUA e documentos longos também entram na busca lexical do Modo Guiado.
+ensureCorpusRegistered();
+
 export const getOfficialSources = defineTool({
   name: 'get_official_sources', efeito: 'leitura', permissao: null,
-  descricao: 'Busca na base de conhecimento da Estuvia (FAQ verificada, missões, documentos, glossário, bolsas, guias de cidade, consulados, fontes oficiais). Cada trecho diz se é informação oficial, orientação prática, experiência do idealizador ou estimativa, com fonte e data de verificação.',
-  entrada: z.object({ pergunta: z.string().min(2).max(500), temas: z.array(z.enum(['faq', 'jornada', 'documentos', 'glossario', 'bolsas', 'chegada', 'visto', 'fontes'])).optional(), limite: z.number().int().min(1).max(6).default(3) }).strict(),
-  saida: '{ trechos[{ id, titulo, texto, natureza, naturezaLabel, fonte, verificadoEm, confirmacao }], encontrou }',
-  run: (ctx, { pergunta, temas, limite }) => {
-    const r = retrieve(pergunta, { k: limite, temas });
-    return { trechos: r.map((x) => ({ ...publicChunk(x.chunk), relevancia: x.score })), encontrou: r.length > 0 };
-  },
+  descricao: 'Busca na base de conhecimento da Estuvia (regras oficiais do DUA por artigo, processo real do mestrado conferido nas fontes oficiais, FAQ verificada, missões, documentos, visto, TIE, bolsas, moradia, guias de cidade, consulados). Use ANTES de afirmar requisito, prazo, documento, valor ou regra. Cada trecho traz natureza (oficial, orientação prática, experiência, estimativa), fonte, data de revisão e "desatualizado". Se encontrou=false, diga que não tem a informação confirmada.',
+  entrada: z.object({
+    pergunta: z.string().min(2).max(500),
+    categorias: z.array(z.enum(Object.keys(CATEGORIES))).max(4).optional(),
+    temas: z.array(z.enum(['faq', 'jornada', 'documentos', 'glossario', 'bolsas', 'chegada', 'visto', 'fontes', 'plataforma'])).optional(),
+    limite: z.number().int().min(1).max(6).default(4),
+  }).strict(),
+  saida: '{ trechos[{ id, titulo, texto, natureza, naturezaLabel, categoria, oficial, fonte, verificadoEm, atualizadoEm, desatualizado, confirmacao }], encontrou, modoBusca }',
+  run: (ctx, { pergunta, temas, categorias, limite }) => searchKnowledge(pergunta, { k: limite, temas, categorias, now: ctx.now }),
 });
 
 // ---------- Consulado (base verificada de jurisdições; nunca palpite) ----------
@@ -73,18 +79,23 @@ export const draftEmail = defineTool({
 
 // ---------- Memória (pendências que o estudante contou) ----------
 
-// CPF, passaporte brasileiro (2 letras + 6 dígitos), cartão/conta (9+ dígitos), senhas.
-// As notas entram no contexto enviado ao provedor de IA: nada disso pode ficar guardado.
-export const SENSITIVE = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|\b[a-z]{2} ?\d{6}\b|\d{9,}|\b(?:\d{4}[ .-]){3}\d{1,7}\b|passaporte n|senha|cart[aã]o \d/i;
+// Dados sensíveis (identificação, saúde, bancário): ver sensitiveReason() em memory.js.
+export { SENSITIVE } from '../memory.js';
+const SENSITIVE_MSG = {
+  identificacao: 'Esse texto parece ter um dado de identificação (documento, cartão ou senha). Não vou guardá-lo.',
+  saude: 'Esse texto tem informação de saúde. Por segurança, não guardo esse tipo de dado na memória.',
+  financeiro: 'Esse texto tem dado bancário ou valores pessoais. Não guardo isso na memória: registre valores no Planejamento financeiro, onde você controla cada item.',
+};
 
 export const rememberNote = defineTool({
   name: 'remember_note', efeito: 'escrita', permissao: 'memoria',
-  descricao: 'Guarda uma pendência curta que o estudante contou (ex.: "não consegui o histórico"), para retomar depois sem que ele precise repetir. Não guarde dados sensíveis.',
-  entrada: z.object({ texto: z.string().trim().min(3).max(200), documentoId: z.string().max(40).optional(), missaoId: z.string().regex(/^\d\.\d{1,2}$/).optional(), journeyId: z.string().max(60).optional() }).strict(),
+  descricao: 'Propõe guardar na memória do estudante algo curto que ELE contou e que ajuda nas próximas conversas: pendência ("não consegui o histórico"), objetivo, preferência de comunicação, dificuldade ou decisão confirmada. O estudante confirma antes. Nunca guarde documentos, números de identificação, saúde ou dados bancários.',
+  entrada: z.object({ texto: z.string().trim().min(3).max(200), tipo: z.enum(Object.keys(NOTE_TYPES)).default('pendencia'), documentoId: z.string().max(40).optional(), missaoId: z.string().regex(/^\d\.\d{1,2}$/).optional(), journeyId: z.string().max(60).optional() }).strict(),
   saida: '{ resumo, nota }',
   preview: (ctx, input) => {
-    if (SENSITIVE.test(input.texto)) throw new ToolError('sensivel', 'Esse texto parece ter um dado sensível. Não vou guardá-lo.');
-    return { resumo: `Lembrar: "${input.texto}".`, detalhes: [], avisos: ['Você pode ver e apagar o que eu lembro em "O que o Mentor sabe".'] };
+    const motivo = sensitiveReason(input.texto);
+    if (motivo) throw new ToolError('sensivel', SENSITIVE_MSG[motivo]);
+    return { resumo: `Lembrar (${NOTE_TYPES[input.tipo].toLowerCase()}): "${input.texto}".`, detalhes: [], avisos: ['Você pode ver e apagar o que eu lembro em "O que o Mentor sabe".'] };
   },
   execute: async (ctx, input) => {
     const doc = input.documentoId ? null : matchDocument(input.texto);

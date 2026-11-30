@@ -98,16 +98,30 @@ export function registerKnowledge(chunks) {
     if (!c.id || !c.titulo || !c.texto || !NATUREZA_LABEL[c.natureza]) throw new Error(`Chunk inválido: ${c.id}`);
     extra.push({ fontes: [], palavras: [], confirmacao: 'orientacao', ...c });
   }
-  index = null;
+  indexExact = null;
+  stemIndex = null;
 }
 
 export const allChunks = () => [...CHUNKS, ...extra];
 
 // ---------- Recuperação (BM25) ----------
-let index = null;
-function buildIndex() {
+// Radical leve (pt/es) para a busca híbrida da Estuvia AI: "apostilar", "apostila" e "apostilados" viram
+// "apostil". Sem ele, a pergunta "preciso apostilar?" não casava com "não precisam de apostila" (medido em
+// scripts/ai/eval.mjs, cenário R7). O Modo Guiado continua com a busca exata (índice separado).
+const SUFFIXES = ['amentos', 'amento', 'imentos', 'imento', 'acoes', 'icoes', 'acao', 'icao', 'mente', 'adores', 'ador', 'adas', 'ados', 'idas', 'idos', 'ada', 'ado', 'ida', 'ido', 'ando', 'endo', 'indo', 'aram', 'eram', 'iram', 'ar', 'er', 'ir', 'as', 'es', 'os', 'is', 'a', 'e', 'o', 's'];
+export const stem = (t) => {
+  if (t.length < 6 || /\d/.test(t)) return t;
+  for (const suf of SUFFIXES) if (t.endsWith(suf) && t.length - suf.length >= 4) return t.slice(0, -suf.length);
+  return t;
+};
+// Forma exata + radical (quando diferente): o casamento exato continua valendo mais, o radical só soma cobertura.
+const stemTokens = (s) => tokens(s).flatMap((t) => { const r = stem(t); return r === t ? [t] : [t, `~${r}`]; });
+
+let indexExact = null;
+let stemIndex = null;
+function buildIndex(tok = tokens) {
   const docs = allChunks().map((c) => {
-    const toks = [...tokens(c.titulo), ...tokens(c.titulo), ...tokens(c.texto), ...c.palavras.flatMap((p) => [...tokens(p), ...tokens(p)])];
+    const toks = [...tok(c.titulo), ...tok(c.titulo), ...tok(c.texto), ...c.palavras.flatMap((p) => [...tok(p), ...tok(p)])];
     const tf = new Map();
     toks.forEach((t) => tf.set(t, (tf.get(t) || 0) + 1));
     return { c, tf, len: toks.length };
@@ -119,9 +133,10 @@ function buildIndex() {
 }
 
 /** Busca trechos relevantes. Retorna [{ chunk, score }] em ordem decrescente. */
-export function retrieve(query, { k = 3, temas = null, min = 1.2 } = {}) {
-  index ??= buildIndex();
-  const q = [...new Set(tokens(query))];
+/** @param {string} query @param {{ k?: number, temas?: string[]|null, min?: number, stem?: boolean }} [opts] */
+export function retrieve(query, { k = 3, temas = null, min = 1.2, stem: useStem = false } = {}) {
+  const index = useStem ? (stemIndex ??= buildIndex(stemTokens)) : (indexExact ??= buildIndex());
+  const q = [...new Set(useStem ? stemTokens(query) : tokens(query))];
   if (!q.length) return [];
   const k1 = 1.4;
   const b = 0.7;

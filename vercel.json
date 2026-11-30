@@ -5,7 +5,7 @@
     "api/index.js": {
       "memory": 1024,
       "maxDuration": 60,
-      "includeFiles": "{public/index.html,server/radar/seed/**}"
+      "includeFiles": "{public/index.html,server/radar/seed/**,docs/processo-dos-mestrados.txt,docs/08-manual-do-estudante.md,docs/23-guia-de-uso.md}"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],

@@ -1,7 +1,7 @@
 // Card de uma jornada em "Minhas Jornadas": capa, destino, curso, ano, status, progresso e CTA.
 import { h } from '../ui.js';
 import { icon } from '../icons.js';
-import { progressBar, pctLabel } from './common.js';
+import { progressBar, pctLabel, programName } from './common.js';
 
 const STATUS = {
   'nao-iniciada': ['Não iniciada', 'st-disponivel'],
@@ -41,7 +41,7 @@ export function JourneyCard(j, { onRemove } = {}) {
     h('div', { class: 'jc-body' },
       h('h3', {}, d.universidade?.nome || 'Universidade a definir'),
       h('p', { class: 'jc-place' }, icon('pin', { size: 14 }), `${d.cidade || '-'}, ${d.pais}`),
-      h('p', { class: 'jc-course' }, d.programa?.nome || 'Mestrado a definir'),
+      h('p', { class: 'jc-course' }, programName(d.programa?.nome) || 'Mestrado a definir'),
       h('dl', { class: 'jc-meta' },
         h('div', {}, h('dt', {}, 'Ano acadêmico'), h('dd', {}, d.anoAcademico || '-')),
         h('div', {}, h('dt', {}, 'Rodada atual'), h('dd', {}, `${j.rodadaAtual.numero} · ${j.rodadaAtual.titulo}`)),

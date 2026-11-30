@@ -27,3 +27,25 @@ jobs:
         env:
           RADAR_SCHEDULER: 'off'
       - run: npm audit --omit=dev --audit-level=high
+
+  # Varredura de ponta a ponta no navegador: cadastro, onboarding, todas as telas e missões, admin e celular.
+  # Servidor local isolado (base JSON temporária). O ubuntu-latest já traz o Google Chrome.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e
+        env:
+          E2E_OUT: e2e-capturas
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-capturas
+          path: e2e-capturas
+          retention-days: 7

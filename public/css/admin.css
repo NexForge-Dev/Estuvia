@@ -162,6 +162,7 @@ td > .adm-tag:first-child { margin-left: 0; }
 .adm-tab-dot { width: 7px; height: 7px; border-radius: 50%; }
 
 .adm-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.adm-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px 0; }
 .adm-toolbar-between { justify-content: space-between; }
 .adm-toolbar-between p { margin: 0; flex: 1 1 280px; }
 .adm-pane-intro { margin: 0 0 10px; }
@@ -217,3 +218,10 @@ td > .adm-tag:first-child { margin-left: 0; }
 .adm-log-bad code { color: var(--danger); }
 .adm-log-warn code { color: var(--warn); }
 @media (max-width: 640px) { .adm-log { grid-template-columns: auto 1fr; } .adm-log > code, .adm-log > details { grid-column: 1 / -1; } }
+
+/* Estuvia AI */
+.adm-ai-wide { margin-top: 14px; }
+.adm-ai-test { display: grid; gap: 8px; margin-top: 12px; }
+.adm-ai-test textarea { width: 100%; resize: vertical; }
+.adm-ai-test .btn { justify-self: start; }
+.adm-ai-answer { white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, var(--surface-3)); font-size: .9rem; margin: 6px 0; overflow-wrap: anywhere; }

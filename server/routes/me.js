@@ -45,7 +45,7 @@ const optionalEnum = (values) => z.enum(values).optional().or(z.literal(''));
 
 const profileSchema = z.object({
   // Identidade e personalização
-  nome: z.string().trim().min(2).max(60).optional(),
+  nome: z.string().trim().min(2).max(60).refine((s) => !/[\p{Cc}\p{Cf}]/u.test(s), 'O nome tem caracteres inválidos.').optional(),
   apelido: text(30),
   avatar: z.enum(['🎓', '🚀', '🌍', '📚', '🦉', '🌻', '⚡', '🧉', '🎒', '🐢']).optional(),
   cor: z.enum(['turquesa', 'azul', 'verde', 'roxo', 'laranja', 'rosa']).optional(),
@@ -163,7 +163,7 @@ router.get('/export', (req, res) => {
   // inclusão): um campo novo no usuário entra na exportação sem depender de alguém lembrar de acrescentá-lo aqui.
   // adminNotes ficam de fora (anotações internas da equipe; o painel promete que o aluno não as vê).
   // Se o direito de acesso (LGPD art. 18 / RGPD art. 15) exigir incluí-las, é decisão jurídica pendente.
-  const { passwordHash, tokenVersion, passwordReset, docFiles, adminNotes, loginFalhas, loginLock, loginFalhasDispositivo, ...rest } = u;
+  const { passwordHash, tokenVersion, passwordReset, docFiles, adminNotes, loginFalhas, loginLock, loginFalhasDispositivo, sessoesEncerradas, ...rest } = u;
   res.json({
     ...rest,
     ...publicUser(u),

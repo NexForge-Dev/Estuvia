@@ -12,8 +12,8 @@ import { showEvents } from '../components/common.js';
 const CATEGORY_BY_ROUND = { 1: 'academico', 2: 'documentacao', 3: 'academico', 4: 'financeiro', 5: 'visto', 6: 'viagem', 7: 'pessoal', 8: 'documentacao', 9: 'financeiro' };
 
 export async function missionView(jid, mid) {
-  let journey = await loadJourney(jid, { fresh: true });
-  let mission = (await api.get(`/journeys/${jid}/missions/${mid}`)).mission;
+  // Jornada e missão são independentes: pedidas juntas, uma ida ao servidor em vez de duas em fila.
+  let [journey, mission] = await Promise.all([loadJourney(jid, { fresh: true }), api.get(`/journeys/${jid}/missions/${mid}`).then((r) => r.mission)]);
   const root = h('div', { class: 'mission-page' });
 
   const draw = () => {

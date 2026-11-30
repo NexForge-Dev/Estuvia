@@ -1,5 +1,7 @@
 // Ícones SVG em linha (traço 2px, 24×24), criados via DOM — sem dependências externas.
 const PATHS = {
+  mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
+  stopsq: ['M7 7h10v10H7z'],
   pulse: ['M22 12h-4l-3 9L9 3l-3 9H2'],
   terminal: ['m4 17 6-6-6-6', 'M12 19h8'],
   compass: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z', 'm16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3 6.3-2.1Z'],

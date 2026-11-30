@@ -191,7 +191,7 @@ const updateSchema = z.object({
   declarado: z.boolean().optional(),
   conferido: z.boolean().optional(),
   validade: date.nullable().optional(),
-  emitidoEm: date.nullable().optional(),
+  emitidoEm: date.refine((d) => d <= new Date(Date.now() + 86400000).toISOString().slice(0, 10), 'A data de emissão não pode estar no futuro.').nullable().optional(),
   alertaDias: z.number().int().min(7).max(365).nullable().optional(),
   apostila: MARK.optional(),
   traducao: MARK.optional(),
@@ -416,8 +416,10 @@ function decrypt(buf, meta) {
 const cleanName = (s, ext) => {
   let name = '';
   try { name = decodeURIComponent(String(s || '')); } catch { name = ''; }
-  name = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 120);
-  if (name && !/\.[a-z0-9]{2,4}$/i.test(name)) name = `${name}.${ext}`;
+  // Tira separadores de caminho, caracteres de controle e de formatação (Cc/Cf: NUL, RLO, zero-width...).
+  name = name.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 120);
+  // A extensão vem do tipo real do arquivo (assinatura), nunca do nome: "foto.exe" com conteúdo PNG vira "foto.png".
+  if (name) name = `${name.replace(/\.[a-z][a-z0-9]{1,4}$/i, '').trim() || 'documento'}.${ext}`;
   return name || `documento.${ext}`;
 };
 // Falha ao apagar no Storage não derruba a requisição, mas fica visível (log + auditoria storage.purge-pending).

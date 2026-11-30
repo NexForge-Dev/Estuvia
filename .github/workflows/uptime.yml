@@ -1,6 +1,7 @@
 name: Disponibilidade (ping em /api/health)
 
-# Chama /api/health a cada 15 minutos. Se a plataforma não responder, o job falha e o GitHub manda
+# Chama /api/health a cada 5 minutos (o mínimo do GitHub). Além de vigiar, mantém o servidor acordado: uma
+# instância parada leva ~4 s para subir (carrega a base inteira), e isso era sentido no login. Se a plataforma não responder, o job falha e o GitHub manda
 # e-mail para quem editou este agendamento por último (Settings → Notifications → Actions).
 # Precisa de UMA variável do repositório (Settings → Secrets and variables → Actions → Variables):
 #   ESTUVIA_URL  ex.: https://estuvia-pi.vercel.app   (sem barra no fim)
@@ -9,7 +10,7 @@ name: Disponibilidade (ping em /api/health)
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:

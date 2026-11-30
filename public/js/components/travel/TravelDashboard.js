@@ -9,7 +9,7 @@
 import { h, mount, toast } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { api } from '../../api.js';
-import { invalidate, checkAchievements } from '../../app.js';
+import { invalidate, checkAchievements, loadJourneys, selectedJourneyId, selectJourney, journeyLabel } from '../../app.js';
 import { hubIcon } from '../mission-hub/hub-icons.js';
 import { openMentor } from '../MentorPanel.js';
 import { onLive } from '../../live.js';
@@ -45,12 +45,16 @@ function sheet(title, ic) {
 export async function travelDashboardView() {
   ensureStyles();
   const root = h('div', { class: 'tv' });
-  let d = await api.get('/travel');
+  // Cotações e chegada são da pessoa; o destino (cidade, datas, orçamento) segue a jornada escolhida.
+  const journeys = await loadJourneys().catch(() => []);
+  let jid = selectedJourneyId(journeys);
+  const withJ = (url) => (jid ? `${url}${url.includes('?') ? '&' : '?'}journeyId=${encodeURIComponent(jid)}` : url);
+  let d = await api.get(withJ('/travel'));
   const ui = { showCompare: false, showWizard: false };
 
   const call = async (method, url, body, okMsg) => {
     try {
-      d = await api[method](`/travel${url}`, body);
+      d = await api[method](withJ(`/travel${url}`), body);
       invalidate(); checkAchievements();
       if (okMsg) toast(okMsg, 'ok');
       draw();
@@ -301,7 +305,7 @@ export async function travelDashboardView() {
           } }, 'Escolher esta rota'),
           c.link ? h('a', { class: 'btn btn-ghost btn-sm', href: c.link, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir cotação ', icon('external', { size: 11 })) : null,
           h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Editar', onClick: () => FlightQuoteImporter(c) }, icon('edit', { size: 13 })),
-          h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Excluir', onClick: () => call('del', `/quotes/${c.id}`, undefined, 'Cotação removida.') }, icon('trash', { size: 13 })))))));
+          h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Excluir', onClick: () => { if (window.confirm(`Excluir a cotação "${c.nome || 'sem nome'}"?`)) call('del', `/quotes/${c.id}`, undefined, 'Cotação removida.'); } }, icon('trash', { size: 13 })))))));
   }
 
   // ---------------------------------------------------------------------------
@@ -402,9 +406,8 @@ export async function travelDashboardView() {
   // Preços vistos agora (referência) + alerta de preço. Recolhido por padrão para a tela ficar limpa.
   let prices = null; // resposta de /travel/prices (carregada ao abrir)
   let pricesOpen = false;
-  const jq = () => (d.destino.journeyId ? `?journeyId=${d.destino.journeyId}` : '');
   const loadPrices = async () => {
-    try { prices = await api.get(`/travel/prices${jq()}`); } catch (e) { prices = { erroGeral: e.message, rotas: [] }; }
+    try { prices = await api.get(withJ('/travel/prices')); } catch (e) { prices = { erroGeral: e.message, rotas: [] }; }
     draw();
   };
   const IATA_ROUTE = { MAD: 'via-madri', AGP: 'via-malaga', GRX: 'via-granada', SVQ: 'via-sevilla', XRY: 'via-jerez', LEI: 'via-almeria' };
@@ -460,11 +463,22 @@ export async function travelDashboardView() {
       a.ultimoAviso ? h('p', { class: 'small' }, `Último aviso: ${a.ultimoAviso.origem} → ${a.ultimoAviso.destino} por ${money(a.ultimoAviso.preco, 'BRL')} em ${when(a.ultimoAviso.em)}.`) : null);
   }
   // Aviso ao vivo de preço: recarrega os dados da viagem e os preços.
-  onLive(root, ['preco-passagem'], async () => { try { d = await api.get('/travel'); prices = null; if (pricesOpen) loadPrices(); else draw(); } catch { /* mantém a tela */ } });
+  onLive(root, ['preco-passagem'], async () => { try { d = await api.get(withJ('/travel')); prices = null; if (pricesOpen) loadPrices(); else draw(); } catch { /* mantém a tela */ } });
+
+  function JourneyPicker() {
+    if (journeys.length < 2) return null;
+    const s = h('select', { class: 'tv-journey', 'aria-label': 'Jornada' }, journeys.map((j) => h('option', { value: j.id, selected: j.id === jid }, journeyLabel(j))));
+    s.addEventListener('change', async () => {
+      jid = s.value; selectJourney(jid);
+      try { d = await api.get(withJ('/travel')); prices = null; draw(); } catch (e) { toast(e.message, 'err'); }
+    });
+    return h('label', { class: 'row wrap small muted' }, 'Jornada:', s);
+  }
 
   function draw() {
     const planned = ['escolhida', 'comprada', 'concluida'].includes(d.status);
     mount(root,
+      JourneyPicker(),
       planned ? [h('div', { class: 'tv-planned-top' }, h('h1', {}, 'Minha viagem'), VisaHint()), TravelStatusCard()] : TravelHero(),
       ui.showWizard && !planned ? Wizard() : null,
       LivePrices(),

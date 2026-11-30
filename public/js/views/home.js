@@ -29,6 +29,15 @@ function smartAlerts(j, user, fin, planner) {
   return alerts.slice(0, 2);
 }
 
+// Uma linha sobre os documentos da etapa atual, como Agenda e Dinheiro já têm.
+function docsLine(d) {
+  if (!d?.resumo) return null;
+  const { prontos, total, atencao } = d.resumo;
+  if (atencao) return atencao === 1 ? '1 precisa de atenção' : `${atencao} precisam de atenção`;
+  if (!total) return 'Nada pendente agora';
+  return prontos === total ? 'Tudo pronto' : `${prontos} de ${total} prontos`;
+}
+
 export async function homeView() {
   const journeys = await loadJourneys();
   const p = state.me.user.profile;
@@ -38,7 +47,7 @@ export async function homeView() {
       emptyState('Vamos criar sua primeira jornada', 'Escolha um destino e um mestrado. A Estuvia transforma o processo inteiro em rodadas e missões para você executar.', h('a', { class: 'btn btn-cta btn-lg', href: '#/jornadas/nova' }, 'Criar minha jornada', icon('arrow', { size: 16 })), 'map'));
   }
   const main = journeys[0];
-  const [j, fin, planner] = await Promise.all([loadJourney(main.id), api.get(`/finance?journeyId=${main.id}`).catch(() => null), api.get('/planner').catch(() => ({ events: [], deadlines: [] }))]);
+  const [j, fin, planner, docs] = await Promise.all([loadJourney(main.id), api.get(`/finance?journeyId=${main.id}`).catch(() => null), api.get('/planner').catch(() => ({ events: [], deadlines: [] })), api.get(`/documents/dashboard?journeyId=${main.id}`).catch(() => null)]);
   const atual = j.rodadas.find((r) => r.numero === j.rodadaAtual);
   const rodadas = j.rodadas.filter((r) => !r.sigla);
   const today = new Date().toISOString().slice(0, 10);
@@ -75,7 +84,7 @@ export async function homeView() {
 
     h('nav', { class: 'hm-links', 'aria-label': 'Atalhos' },
       link('#/agenda', 'calendar', 'Agenda', nextEvent ? `${evDate(nextEvent)} · ${nextEvent.titulo}` : 'Nada planejado'),
-      link('#/documentos', 'folder', 'Documentos', null),
+      link('#/documentos', 'folder', 'Documentos', docsLine(docs)),
       link('#/financiamento', 'euro', 'Dinheiro', fin ? `Custo ≈ ${eur(fin.plano.orcamento)}` : null),
       ...journeys.slice(1).map((x) => link(`#/j/${x.id}`, 'map', `Outra jornada: ${x.destino.universidade?.sigla || ''}`, x.destino.programa?.nome || null))),
   );

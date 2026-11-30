@@ -170,7 +170,7 @@ async function PostDetail(ctx, id) {
           cm.moderacao.estado !== 'publicado' ? h('span', { class: 'muted' }, ' · em revisão') : null),
         h('p', { class: 'cm-text' }, cm.texto),
         h('div', { class: 'row' }, cm.meu
-          ? h('button', { type: 'button', class: 'cm-link-btn', onClick: async () => { try { await api.del(`/community/comments/${cm.id}`); li.remove(); setCount(); } catch (e) { toast(e.message, 'err'); } } }, 'Excluir')
+          ? h('button', { type: 'button', class: 'cm-link-btn', onClick: async () => { if (!window.confirm('Excluir este comentário?')) return; try { await api.del(`/community/comments/${cm.id}`); li.remove(); setCount(); } catch (e) { toast(e.message, 'err'); } } }, 'Excluir')
           : h('button', { type: 'button', class: 'cm-link-btn', onClick: () => ReportForm(li, ctx.meta, `/community/comments/${cm.id}/report`) }, 'Denunciar'))));
     list.append(li);
   };
@@ -342,7 +342,7 @@ async function MyOpportunities() {
           o.decisao === 'candidatar' ? h('button', { type: 'button', class: 'btn btn-sm', onClick: () => save({ decisao: 'enviada' }) }, 'Marquei como enviada') : null,
           o.decisao === 'descartar' ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => save({ decisao: 'avaliando' }) }, 'Reconsiderar') : null,
           h('a', { class: 'btn btn-ghost btn-sm', href: o.snapshot.linkOficial, target: '_blank', rel: 'noopener noreferrer' }, 'Edital oficial', icon('external', { size: 14 })),
-          h('button', { type: 'button', class: 'cm-link-btn', onClick: async () => { try { draw((await api.del(`/community/my-opportunities/${o.id}`)).oportunidades); } catch (e) { toast(e.message, 'err'); } } }, 'Remover da jornada')));
+          h('button', { type: 'button', class: 'cm-link-btn', onClick: async () => { if (!window.confirm('Remover esta oportunidade da sua lista?')) return; try { draw((await api.del(`/community/my-opportunities/${o.id}`)).oportunidades); } catch (e) { toast(e.message, 'err'); } } }, 'Remover da jornada')));
     }));
   };
   draw((await api.get('/community/my-opportunities')).oportunidades);

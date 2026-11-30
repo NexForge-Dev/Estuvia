@@ -29,13 +29,17 @@ import { swapView, enter } from './motion.js';
 export const state = { app: null, content: null, me: null, journeys: null, jcache: new Map(), route: { path: '/', params: [] } };
 
 export async function refreshMe() {
-  try {
-    state.me = await api.get('/me');
-  } catch {
-    state.me = null;
-  }
+  let me = null;
+  try { me = await api.get('/me'); } catch { /* sem sessão */ }
+  return signedIn(me);
+}
+
+// Login e cadastro já devolvem o mesmo que GET /me: entra direto, sem mais uma ida ao servidor.
+export function signedIn(me) {
+  state.me = me?.user ? me : null;
   invalidate();
   applyPersonalization();
+  if (state.me) loadPrivateContent();
   return state.me;
 }
 
@@ -43,30 +47,119 @@ export async function refreshMe() {
 export function invalidate() {
   state.journeys = null;
   state.jcache.clear();
+  recentJourney.clear();
 }
 
-export async function loadJourneys() {
-  if (!state.journeys) state.journeys = (await api.get('/journeys')).journeys;
-  return state.journeys;
+// Jornada pedida há pouco (pré-carregada ao passar o mouse, ou aberta por outra tela): reaproveitada por
+// alguns segundos em vez de pedida de novo. Qualquer gravação feita por esta aba descarta (api.onMutate).
+const RECENT_MS = 15000;
+const recentJourney = new Map(); // jid -> { at, promise }
+const pendingEvents = new Map(); // jid -> eventos de desbloqueio ainda não mostrados
+api.onMutate(() => recentJourney.clear());
+
+function fetchJourney(jid) {
+  const promise = api.get(`/journeys/${jid}`).then((r) => {
+    state.jcache.set(jid, r.journey);
+    // O servidor só avisa um desbloqueio uma vez: guarda até a tela da jornada ser de fato aberta.
+    if (r.events?.length) pendingEvents.set(jid, [...(pendingEvents.get(jid) || []), ...r.events]);
+    return r.journey;
+  });
+  recentJourney.set(jid, { at: Date.now(), promise });
+  promise.catch(() => { if (recentJourney.get(jid)?.promise === promise) recentJourney.delete(jid); });
+  return promise;
 }
+
+export function prefetchJourney(jid) {
+  const hit = recentJourney.get(jid);
+  if (!hit || Date.now() - hit.at >= RECENT_MS) fetchJourney(jid).catch(() => {});
+}
+
+let journeysPromise = null;
+export async function loadJourneys() {
+  if (state.journeys) return state.journeys;
+  // Pedidos simultâneos (pré-carregamento + tela) compartilham a mesma ida ao servidor.
+  const p = journeysPromise ??= api.get('/journeys').then((r) => r.journeys).finally(() => { journeysPromise = null; });
+  const journeys = await p;
+  if (!state.journeys) state.journeys = journeys;
+  return journeys;
+}
+
+// Jornada escolhida nas telas sem jornada na URL (Financiamento, Viagem, Meu novo lar): a escolha
+// numa delas vale para as outras durante a sessão.
+const JID_KEY = 'estuvia.jornadaAtual';
+export function selectedJourneyId(journeys) {
+  let saved = null;
+  try { saved = sessionStorage.getItem(JID_KEY); } catch { /* armazenamento bloqueado */ }
+  return (journeys || []).find((j) => j.id === saved)?.id || journeys?.[0]?.id || null;
+}
+export function selectJourney(jid) {
+  try { sessionStorage.setItem(JID_KEY, jid); } catch { /* armazenamento bloqueado */ }
+}
+export const journeyLabel = (j) => `${j.destino?.universidade?.sigla || j.destino?.universidade?.nome || 'Jornada'} - ${j.destino?.programa?.nome || 'mestrado a definir'}`;
 
 // O servidor recalcula a progressão ao abrir a jornada; se algo foi desbloqueado por outro módulo
 // (documentos, finanças, perfil), os eventos chegam aqui e viram feedback visual.
 export async function loadJourney(jid, { fresh = false } = {}) {
-  if (fresh || !state.jcache.has(jid)) {
-    const r = await api.get(`/journeys/${jid}`);
-    state.jcache.set(jid, r.journey);
-    if (r.events?.length) setTimeout(() => import('./components/common.js').then((m) => m.showEvents(r.events)), 400);
+  const hit = recentJourney.get(jid);
+  let journey;
+  if (hit && Date.now() - hit.at < RECENT_MS) journey = await hit.promise;
+  else if (fresh || !state.jcache.has(jid)) journey = await fetchJourney(jid);
+  const events = pendingEvents.get(jid);
+  if (events?.length) {
+    pendingEvents.delete(jid);
+    setTimeout(() => import('./components/common.js').then((m) => m.showEvents(events)), 400);
   }
-  return state.jcache.get(jid);
+  return state.jcache.get(jid) || journey;
 }
 
-// Conteúdo que só existe para quem tem conta (consulados, guias de cidade).
-async function loadPrivateContent() {
-  if (!state.me || state.content.privado) return;
-  const places = await api.get('/content/places').catch(() => null);
-  if (places) Object.assign(state.content, { cityGuides: places.cityGuides, consulates: places.consulates, privado: true });
+// Conteúdo que só existe para quem tem conta (consulados, guias de cidade). Pedido uma vez, logo após entrar.
+let privatePromise = null;
+function loadPrivateContent() {
+  if (!state.me || !state.content || state.content.privado) return Promise.resolve();
+  return privatePromise ??= api.get('/content/places')
+    .then((places) => { if (state.me) Object.assign(state.content, { cityGuides: places.cityGuides, consulates: places.consulates, privado: true }); })
+    .catch(() => {})
+    .finally(() => { privatePromise = null; });
 }
+
+// Pede os dados da tela de destino antes dela abrir (no clique, ao passar o mouse ou tocar no link).
+// Só GETs; a tela consome a resposta via api.get / loadJourney. Telas sem entrada aqui pedem normalmente.
+function prefetchRoute(path) {
+  if (!state.me || isAdminMode()) return;
+  let m;
+  if ((m = /^\/j\/([\w-]+)\/m\/(\d\.\d{1,2})$/.exec(path))) {
+    prefetchJourney(m[1]);
+    api.prefetch(`/journeys/${m[1]}/missions/${m[2]}`);
+  } else if ((m = /^\/j\/([\w-]+)(?:\/r\/\d)?$/.exec(path))) {
+    prefetchJourney(m[1]);
+  } else if (path === '/') {
+    loadJourneys().then((js) => {
+      const id = js[0]?.id;
+      if (!id) return;
+      if (!state.jcache.has(id)) prefetchJourney(id);
+      api.prefetch(`/finance?journeyId=${id}`);
+      api.prefetch('/planner');
+      api.prefetch(`/documents/dashboard?journeyId=${id}`);
+    }).catch(() => {});
+  } else if (path === '/jornadas' || path === '/documentos' || path === '/financiamento') {
+    loadJourneys().catch(() => {});
+  }
+}
+
+// Intenção de navegar: mouse parado ~65 ms sobre um link interno, toque ou foco pelo teclado.
+let hoverTimer = 0;
+function intentFrom(target) {
+  const a = target instanceof Element ? target.closest('a[href^="#/"]') : null;
+  if (!a) return;
+  const path = (a.getAttribute('href') || '').slice(1).split('#')[0];
+  if (path !== currentPath()) prefetchRoute(path);
+}
+document.addEventListener('pointerover', (e) => {
+  clearTimeout(hoverTimer);
+  if (e.pointerType === 'mouse') hoverTimer = setTimeout(() => intentFrom(e.target), 65);
+});
+document.addEventListener('pointerdown', (e) => intentFrom(e.target));
+document.addEventListener('focusin', (e) => intentFrom(e.target));
 
 export function cacheJourney(journey) {
   state.jcache.set(journey.id, journey);
@@ -106,7 +199,7 @@ const routes = [
   { path: /^\/entrar$/, view: loginView, guestOnly: true },
   { path: /^\/cadastro(?:\/([\w-]{8,64}))?$/, view: registerView, guestOnly: true },
   { path: /^\/esqueci-senha$/, view: forgotPasswordView, guestOnly: true },
-  { path: /^\/redefinir-senha\/([\w-]{20,100})$/, view: resetPasswordView },
+  { path: /^\/redefinir-senha\/([\w-]{20,100})$/, view: resetPasswordView, guestOnly: true },
   { path: /^\/privacidade$/, view: privacyView },
   { path: /^\/termos$/, view: termsView },
   { path: /^\/manual$/, view: manualView, guestOnly: true }, // explica a plataforma a quem ainda não tem conta
@@ -192,6 +285,7 @@ async function render() {
   if (route.auth && !state.me) return go('/entrar');
   if (route.guestOnly && state.me) return go('/');
   if (isAdminMode() && !ADMIN_PATHS.test(path)) return go('/admin');
+  prefetchRoute(path); // os dados da tela já saem enquanto o resto abaixo acontece
   await loadPrivateContent();
   const params = path.match(route.path).slice(1);
   state.route = { path, params };
@@ -269,7 +363,7 @@ const NAV_MORE = [
   { href: '/oportunidades', label: 'Oportunidades', icon: 'globe' },
   { href: '/comunidade', label: 'Comunidade', icon: 'users' },
   { href: '/conquistas', label: 'Conquistas', icon: 'trophy' },
-  { href: '/assistente', label: 'Mentor IA', icon: 'chat' },
+  { href: '/assistente', label: 'EstuvIA', icon: 'estuvia-ai' },
 ];
 // Só aparece para a conta de administrador (ADMIN_EMAIL no .env).
 const NAV_ADMIN = [
@@ -303,7 +397,7 @@ function renderNav() {
     const isActive = (n) => (n.match ? n.match(path) : path.startsWith(n.href));
     const item = (n) => {
       const active = isActive(n);
-      return h('li', {}, h('a', { href: `#${n.href}`, class: active ? 'active' : '', 'aria-current': active ? 'page' : false }, icon(n.icon, { size: 18 }), h('span', {}, n.label)));
+      return h('li', {}, h('a', { href: `#${n.href}`, class: active ? 'active' : '', 'aria-current': active ? 'page' : false }, n.icon === 'estuvia-ai' ? h('span', { class: 'nav-mark mt-mark', 'aria-hidden': 'true' }) : icon(n.icon, { size: 18 }), h('span', {}, n.label)));
     };
     const wasOpen = nav.querySelector('.nav-more')?.open;
     mount(nav, h('div', {},
@@ -359,11 +453,15 @@ async function boot() {
   initI18n();
   document.getElementById('menu-btn').addEventListener('click', () => (document.body.classList.contains('nav-open') ? closeSidebar() : openSidebar()));
   document.getElementById('scrim').addEventListener('click', closeSidebar);
-  const [app, content] = await Promise.all([api.get('/content/app'), api.get('/content/journey')]);
+  // O js/preboot.js já pediu estes três enquanto os módulos baixavam; aqui só se recolhe a resposta.
+  const early = window.__estuviaBoot || {};
+  delete window.__estuviaBoot;
+  for (const url of ['/content/app', '/content/journey', '/me']) api.adopt(url, early[url]);
+  const [app, content, me] = await Promise.all([api.get('/content/app'), api.get('/content/journey'), api.get('/me').catch(() => null)]);
   state.app = app;
   state.content = { ...content };
   document.getElementById('brand-name').textContent = app.nome;
-  await refreshMe();
+  signedIn(me);
   window.addEventListener('hashchange', render);
   render();
 }
