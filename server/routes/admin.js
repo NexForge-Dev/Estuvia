@@ -140,7 +140,11 @@ router.get('/users', (req, res) => {
     alertas: (a, b) => Number(b.alertaAlto) - Number(a.alertaAlto) || b.alertas - a.alertas,
     cadastro: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
   };
-  res.json({ users: list.sort(by[ordem]), filtro, ordem });
+  // Paginação: a lista inteira pesa (e trava a tela) quando passa de algumas centenas de alunos.
+  const limite = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limite ?? ''), 10) || 50));
+  const inicio = Math.max(0, Number.parseInt(String(req.query.inicio ?? ''), 10) || 0);
+  const ordenada = list.sort(by[ordem]);
+  res.json({ users: ordenada.slice(inicio, inicio + limite), total: ordenada.length, inicio, limite, filtro, ordem });
 });
 
 // Status da IA (chaves, uso, erros) e teste real de conexão.
@@ -275,7 +279,9 @@ router.post('/users/:id/notes', async (req, res) => {
   res.status(201).json({ notas: user.adminNotes.slice().reverse() });
 });
 router.delete('/users/:id/notes/:noteId', async (req, res) => {
-  if (!users.findById(req.params.id)) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  const alvo = users.findById(req.params.id);
+  if (!alvo) return res.status(404).json({ error: 'Usuário não encontrado.' });
+  if (!(alvo.adminNotes || []).some((n) => n.id === req.params.noteId)) return res.status(404).json({ error: 'Anotação não encontrada.' });
   const user = await users.touch(req.params.id, (u) => { u.adminNotes = (u.adminNotes || []).filter((n) => n.id !== req.params.noteId); });
   if (!user) return res.status(404).json({ error: 'Usuário não encontrado.' }); // excluído durante a requisição
   await audit.log({ action: 'admin-note-removed', userId: req.user.id, targetId: req.params.id });

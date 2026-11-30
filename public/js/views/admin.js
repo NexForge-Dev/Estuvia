@@ -399,11 +399,22 @@ async function overviewPage(root, section) {
   let periodo = 30;
   let todosEventos = false;
   const usersBox = h('div');
+  const PAGE = 50;
+  let limite = PAGE;
 
-  async function drawUsers() {
-    const params = new URLSearchParams({ filtro, ordem, ...(query ? { q: query } : {}) });
-    const { users } = await api.get(`/admin/users?${params}`);
-    mount(usersBox, users.length ? table(['Aluno', 'Último acesso', 'Destino', 'Situação', 'Progresso', 'Alertas'], users.map((u) => h('tr', {
+  // A atualização automática (30 s) mantém o que já foi aberto; filtro, busca ou ordem nova voltam ao começo.
+  async function drawUsers({ reset = false } = {}) {
+    if (reset) limite = PAGE;
+    const params = new URLSearchParams({ filtro, ordem, limite: String(limite), ...(query ? { q: query } : {}) });
+    const { users, total = users.length } = await api.get(`/admin/users?${params}`);
+    const more = total > users.length
+      ? h('div', { class: 'adm-more' },
+        h('small', { class: 'muted' }, `Mostrando ${users.length} de ${total}`),
+        limite < 200
+          ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onClick: () => { limite = Math.min(200, limite + PAGE); drawUsers().catch((e) => toast(e.message, 'err')); } }, 'Mostrar mais')
+          : h('small', { class: 'muted' }, 'Use a busca ou os filtros para encontrar os demais.'))
+      : null;
+    mount(usersBox, users.length ? h('div', {}, table(['Aluno', 'Último acesso', 'Destino', 'Situação', 'Progresso', 'Alertas'], users.map((u) => h('tr', {
       class: `adm-row ${u.bloqueado ? 'adm-row-blocked' : ''}`,
       onClick: (e) => { if (!e.target.closest('a')) location.hash = `#/admin/aluno/${u.id}`; },
     },
@@ -415,7 +426,7 @@ async function overviewPage(root, section) {
       h('td', {}, u.inscricao ? h('div', { class: 'adm-stack-tags' }, tag(u.inscricao.candidaturaLabel, TONE.candidatura[u.inscricao.candidatura]), tag(`Visto: ${u.inscricao.vistoLabel.toLowerCase()}`, TONE.visto[u.inscricao.visto])) : h('span', { class: 'muted' }, '—')),
       h('td', {}, u.progresso == null ? '—' : h('div', { class: 'adm-prog' }, h('span', {}, `${u.progresso}%`), meter(u.progresso))),
       h('td', {}, u.alertas ? tag(String(u.alertas), u.alertaAlto ? 'bad' : 'warn') : h('span', { class: 'muted' }, '—')),
-    ))) : empty(query || filtro !== 'todos' ? 'Nenhum aluno encontrado com esses filtros.' : 'Nenhum aluno cadastrado ainda.'));
+    ))), more) : empty(query || filtro !== 'todos' ? 'Nenhum aluno encontrado com esses filtros.' : 'Nenhum aluno cadastrado ainda.'));
   }
 
   function studentsContent(o) {
@@ -430,12 +441,12 @@ async function overviewPage(root, section) {
 
     const search = h('input', { type: 'search', class: 'adm-search', placeholder: 'Buscar por nome ou e-mail…', value: query, 'aria-label': 'Buscar aluno' });
     let timer;
-    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value.trim(); drawUsers(); }, 250); });
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { query = search.value.trim(); drawUsers({ reset: true }); }, 250); });
     const order = h('select', { class: 'adm-select', 'aria-label': 'Ordenar alunos' }, ORDERS.map(([v, l]) => h('option', { value: v, selected: v === ordem }, l)));
-    order.addEventListener('change', () => { ordem = order.value; drawUsers(); });
+    order.addEventListener('change', () => { ordem = order.value; drawUsers({ reset: true }); });
     const chips = h('div', { class: 'adm-chips', role: 'group', 'aria-label': 'Filtrar alunos' }, FILTERS.map(([v, l]) => h('button', {
       type: 'button', class: v === filtro ? 'active' : '', 'aria-pressed': String(v === filtro),
-      onClick: (e) => { filtro = v; chips.querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); drawUsers(); },
+      onClick: (e) => { filtro = v; chips.querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); drawUsers({ reset: true }); },
     }, l)));
     drawUsers().catch((e) => toast(e.message, 'err'));
     return [

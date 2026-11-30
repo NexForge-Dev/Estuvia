@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { users, audit, newId } from '../store.js';
-import { hashPassword, verifyPassword, needsRehash, issueSession, clearSession, requireAuth, authLimiter, authUserLimiter, dummyHash, clientInfo } from '../security.js';
+import { hashPassword, verifyPassword, needsRehash, issueSession, clearSession, revokeSession, requireAuth, authLimiter, authUserLimiter, dummyHash, clientInfo } from '../security.js';
 import { publicUser } from './me.js';
 import { config, supportHint } from '../config.js';
 import { LEGAL_VERSION, MIN_AGE } from '../content/legal.js';
@@ -183,14 +183,15 @@ router.post('/login', authLimiter, async (req, res) => {
   res.json({ user: publicUser(user) });
 });
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
+  await revokeSession(req);
   clearSession(res);
   res.json({ ok: true });
 });
 
 // Encerra a sessão em todos os dispositivos.
 router.post('/logout-all', requireAuth, async (req, res) => {
-  await users.update(req.user.id, (u) => { u.tokenVersion += 1; });
+  await users.update(req.user.id, (u) => { u.tokenVersion += 1; u.sessoesEncerradas = []; }); // a versão nova já derruba todas
   clearSession(res);
   res.json({ ok: true });
 });

@@ -162,6 +162,7 @@ td > .adm-tag:first-child { margin-left: 0; }
 .adm-tab-dot { width: 7px; height: 7px; border-radius: 50%; }
 
 .adm-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.adm-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4px 0; }
 .adm-toolbar-between { justify-content: space-between; }
 .adm-toolbar-between p { margin: 0; flex: 1 1 280px; }
 .adm-pane-intro { margin: 0 0 10px; }
