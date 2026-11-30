@@ -550,8 +550,24 @@ export function openMentor(ctx = null) {
   openDrawer();
 }
 
+// No celular o botão flutuante cobre parte do texto: some enquanto a pessoa rola para baixo (lendo)
+// e volta quando ela rola para cima ou chega ao topo.
+let fabWatch = false;
+function watchFabScroll() {
+  if (fabWatch || typeof window === 'undefined') return;
+  fabWatch = true;
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    const away = window.innerWidth <= 960 && y > 80 && y > lastY;
+    if (Math.abs(y - lastY) > 6 || y <= 80) document.body.classList.toggle('fab-away', away);
+    lastY = y;
+  }, { passive: true });
+}
+
 export function mountMentorLauncher() {
   ensureStyles();
+  watchFabScroll();
   const host = document.getElementById('assistant-root');
   if (!host) return;
   // Não aparece no cadastro/login nem durante o onboarding (isFocusPath): o estudante fica no fluxo.

@@ -260,7 +260,7 @@ export async function onboardingView() {
     { id: 'residencia', grupo: 'perfil', rotulo: 'Mora em', titulo: () => 'Em que país você mora hoje?',
       ok: () => filled(draft.paisResidencia), valor: () => draft.paisResidencia,
       corpo: () => countryQuestion('paisResidencia', [...new Set([draft.nacionalidade, BR].filter(filled))], (v) => ({ paisResidencia: v, estado: v === draft.paisResidencia ? draft.estado : '' })) },
-    { id: 'estado', grupo: 'perfil', rotulo: 'Estado', mostra: () => Boolean(divisions()), titulo: () => `Em qual ${divisions().rotulo.toLowerCase()} você mora?`,
+    { id: 'estado', grupo: 'perfil', rotulo: 'Estado', mostra: () => Boolean(divisions()), provavel: () => !filled(draft.paisResidencia), titulo: () => `Em qual ${divisions().rotulo.toLowerCase()} você mora?`,
       ok: () => filled(draft.estado) && divisions().options.some((o) => o.value === draft.estado), valor: () => divisionLabel(draft.paisResidencia, draft.estado),
       corpo: () => [h('div', { class: 'ob-field' }, select('estado', divisions().options, { ariaLabel: divisions().rotulo, placeholder: 'Escolha na lista', searchPlaceholder: 'Buscar…', onChange: (v) => pick({ estado: v }) })),
         filled(draft.estado) ? cont(true) : null] },
@@ -286,7 +286,7 @@ export async function onboardingView() {
       ok: () => filled(draft.certificadoEspanhol), valor: () => CERTS.find(([v]) => v === draft.certificadoEspanhol)?.[1] || '',
       corpo: () => options(CERTS.map(([v, l]) => option(l, { selected: draft.certificadoEspanhol === v, fk: `cert-${v}`,
         onPick: () => pick({ certificadoEspanhol: v, certificadoNivel: v === 'nenhum' ? '' : draft.certificadoNivel }) }))) },
-    { id: 'certNivel', grupo: 'perfil', rotulo: 'Nível do certificado', mostra: () => filled(draft.certificadoEspanhol) && draft.certificadoEspanhol !== 'nenhum',
+    { id: 'certNivel', grupo: 'perfil', rotulo: 'Nível do certificado', mostra: () => filled(draft.certificadoEspanhol) && draft.certificadoEspanhol !== 'nenhum', provavel: () => !filled(draft.certificadoEspanhol),
       titulo: () => 'Qual nível o certificado comprova?',
       ok: () => LEVELS.includes(draft.certificadoNivel), valor: () => draft.certificadoNivel,
       corpo: () => options(LEVELS.map((l) => option(l, { selected: draft.certificadoNivel === l, fk: `certnivel-${l}`, onPick: () => pick({ certificadoNivel: l }) })), 3) },
@@ -397,6 +397,9 @@ export async function onboardingView() {
   const REVIEW = 'revisao';
   // Lista atual (depende das respostas). Segunda jornada: só as perguntas de destino.
   const list = () => [...Q, ...docQ()].filter((q) => (firstTime || q.grupo === 'destino') && (!q.mostra || q.mostra()));
+  // Para o contador "N de M": inclui as perguntas que ainda podem aparecer (provavel), porque a resposta que
+  // decide ainda não foi dada. Assim o total só diminui ao longo do fluxo, nunca cresce no meio dele.
+  const countList = () => [...Q, ...docQ()].filter((q) => (firstTime || q.grupo === 'destino') && (!q.mostra || q.mostra() || q.provavel?.()));
   const firstMissing = () => list().find((q) => !q.ok());
   if (!draft.qid || (draft.qid !== REVIEW && !list().some((q) => q.id === draft.qid))) draft.qid = firstMissing()?.id || REVIEW;
 
@@ -442,7 +445,9 @@ export async function onboardingView() {
     const review = draft.qid === REVIEW;
     const idx = review ? L.length : Math.max(0, L.findIndex((q) => q.id === draft.qid));
     const q = review ? null : L[idx];
-    const pct = review ? 100 : Math.round((idx / Math.max(1, L.length)) * 100);
+    const C = countList();
+    const pos = review ? C.length : Math.max(0, C.findIndex((x) => x.id === draft.qid));
+    const pct = review ? 100 : Math.round((pos / Math.max(1, C.length)) * 100);
     const fill = h('span');
     fill.style.width = `${pct}%`;
     const focusKey = changed ? null : document.activeElement?.closest?.('[data-fk]')?.dataset.fk;
@@ -450,7 +455,7 @@ export async function onboardingView() {
       h('header', { class: 'ob-top' },
         h('button', { type: 'button', class: 'ob-back', 'aria-label': idx === 0 ? 'Sair e fazer depois' : 'Voltar', onClick: back }, icon('back', { size: 20 })),
         h('div', { class: 'ob-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'aria-label': 'Progresso' }, fill),
-        h('span', { class: 'ob-count' }, review ? 'Revisão' : `${idx + 1} de ${L.length}`)),
+        h('span', { class: 'ob-count' }, review ? 'Revisão' : `${pos + 1} de ${C.length}`)),
       h('section', { class: `ob-q${changed && !reduceMotion() ? (direction > 0 ? ' ob-in-fwd' : ' ob-in-back') : ''}`, 'aria-labelledby': 'ob-q-title' },
         h('h1', { class: 'ob-q-title', id: 'ob-q-title', tabindex: '-1' }, review ? 'Está tudo certo?' : q.titulo()),
         h('div', { class: 'ob-q-body' }, review ? reviewBody() : q.corpo())));

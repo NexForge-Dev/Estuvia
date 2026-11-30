@@ -94,7 +94,11 @@ html .tabbar { display: none; }
   html .tabbar .active { color: var(--accent); }
 
   /* Espaço para a barra inferior; botões flutuantes sobem acima dela. */
-  html body.has-tabbar .content { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  /* 64px da barra + espaço para o fim da página não ficar embaixo do botão da EstuvIA. */
+  html body.has-tabbar .content { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+  /* Ao rolar para baixo a EstuvIA se recolhe e para de cobrir o texto; volta ao rolar para cima. */
+  html body.fab-away :is(.mt-fab, .ai-fab) { transform: translateY(calc(100% + 96px)); opacity: 0; pointer-events: none; }
+  html :is(.mt-fab, .ai-fab) { transition: transform .2s ease, opacity .2s ease; }
   html body.has-tabbar .mt-fab, html body.has-tabbar .ai-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; }
   html body.has-tabbar:has(.sticky-cta) .mt-fab, html body.has-tabbar .trail ~ .mt-fab { bottom: calc(150px + env(safe-area-inset-bottom)); }
   html body.has-tabbar .sticky-cta { bottom: calc(72px + env(safe-area-inset-bottom)); }
