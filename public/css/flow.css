@@ -104,6 +104,8 @@ body.focus-mode .content { padding-bottom: 0 !important; }
 .ob-opt.is-selected .ob-opt-check { background: var(--accent); animation: ob-pop .2s ease; }
 
 .ob-field { display: grid; }
+.ob-warn { margin-top: 12px; display: grid; gap: 8px; justify-items: start; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); padding: 10px 14px; border-radius: 12px; font-size: .9rem; }
+.ob-warn p { margin: 0; }
 .ob-input { width: 100%; min-height: 56px; padding: 12px 16px; border: 1px solid var(--border-2, var(--border)); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 1.05rem; }
 .ob-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .ob-field .ui-select-trigger { min-height: 56px; border-radius: 14px; font-size: 1rem; }

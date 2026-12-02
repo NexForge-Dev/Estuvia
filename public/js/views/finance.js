@@ -97,7 +97,7 @@ export async function financeView() {
         stat('Custos de instalação', eur(p.instalacao), p.reembolsavel ? `inclui ${eur(p.reembolsavel)} de caução (costuma voltar)` : 'pagos uma vez', 'luggage'),
         stat('Custo mensal estimado', `${eur(p.mensal)}/mês`, `× ${p.meses} meses = ${eur(p.mensalTotal)}`, 'calendar'),
         stat('Recursos disponíveis', eur(p.confirmados), p.previstos ? `+ ${eur(p.previstos)} ainda não garantidos` : 'só o que já é seu', 'shield', 'ok'),
-        stat('Quanto ainda falta?', p.informouRecursos ? eur(p.falta) : '-', p.informouRecursos ? (p.falta ? 'para a meta da jornada' : 'nada: meta coberta') : 'conte quanto você já tem', 'target', p.informouRecursos && p.falta ? 'warn' : '')),
+        stat('Quanto ainda falta?', p.informouRecursos ? eur(p.falta) : '-', p.informouRecursos ? (p.falta ? 'para a meta da jornada' : p.parcial ? 'nada, mas faltam custos sem valor' : 'nada: meta coberta') : 'conte quanto você já tem', 'target', p.informouRecursos && p.falta ? 'warn' : '')),
       h('div', { class: 'fp-meter card' },
         h('div', { class: 'row between' }, h('strong', {}, 'Minha preparação financeira'), h('span', { class: 'fp-pct' }, `${Math.round(p.metaPct * 100)}%`)),
         bar(p.metaPct, 'Meta financeira alcançada'),
@@ -106,7 +106,9 @@ export async function financeView() {
           ? h('button', { class: 'btn btn-cta', type: 'button', onClick: () => go('recursos') }, 'Contar quanto já tenho', icon('arrow', { size: 14 }))
           : p.falta
             ? [h('p', { class: 'fp-gap' }, `Você ainda precisa planejar como cobrir ${eur(p.falta)}.`), h('button', { class: 'btn btn-cta', type: 'button', onClick: () => go('alternativas') }, icon('wand', { size: 14 }), 'Encontrar alternativas')]
-            : h('p', { class: 'ok-line' }, icon('check', { size: 16 }), ' Seus recursos cobrem a estimativa atual.')));
+            : p.parcial
+              ? h('p', { class: 'fp-gap' }, `Seus recursos cobrem o que já tem valor, mas ${p.faltamInformar.length} custo(s) ainda estão sem valor: complete-os para fechar o plano (Missão 9.10).`)
+              : h('p', { class: 'ok-line' }, icon('check', { size: 16 }), ' Seus recursos cobrem a estimativa atual.')));
   }
   const stat = (label, value, sub, ic, tone = '') => h('div', { class: `fp-stat card ${tone}` }, h('span', { class: 'fp-stat-ic' }, icon(ic, { size: 18 })), h('small', {}, label), h('strong', {}, value), h('span', { class: 'muted small' }, sub));
 

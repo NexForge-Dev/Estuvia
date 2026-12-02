@@ -143,6 +143,20 @@ const AUTO_RULES = {
   temEntrada: (ctx) => Boolean(ctx.dados.dataEntrada),
 };
 
+// Dica que diz o que falta, quando o motivo é calculável (a 9.10 ficava pendente sem explicar).
+function autoHint(regra, ctx, feito) {
+  if (regra !== 'planoViavel' || feito) return AUTO_HINTS[regra];
+  const f = ctx.finance;
+  const faltas = [];
+  if (!f.planoIniciado) faltas.push('calcular os custos no simulador');
+  if (!f.informouRecursos) faltas.push('registrar quanto você já tem');
+  const semValor = f.itens.filter((i) => i.valorEur === null).map((i) => i.label);
+  if (semValor.length) faltas.push(`dar valor a ${semValor.length === 1 ? 'este custo' : `estes ${semValor.length} custos`}: ${semValor.join(', ')}`);
+  if (f.informouRecursos && f.deficitVisto > 0) faltas.push(`cobrir ≈ € ${Math.round(f.deficitVisto).toLocaleString('pt-BR')} da exigência do visto`);
+  if (f.informouRecursos && f.deficitOrcamento > 0) faltas.push(`cobrir ≈ € ${Math.round(f.deficitOrcamento).toLocaleString('pt-BR')} do orçamento`);
+  return faltas.length ? `Para concluir, falta: ${faltas.join('; ')}.` : AUTO_HINTS[regra];
+}
+
 const AUTO_HINTS = {
   perfilOrigem: 'Preenchido a partir do seu perfil.',
   perfilFormacao: 'Preenchido a partir do seu perfil.',
@@ -157,7 +171,7 @@ const AUTO_HINTS = {
   temCustos: 'Marcado quando você começa o planejamento financeiro ("Calcular meus custos") ou informa algum custo.',
   temRecursosInformados: 'Marcado quando você registra seus recursos no simulador.',
   recursosCobremVisto: 'Calculado pelo simulador: recursos confirmados × exigência estimada do visto.',
-  planoViavel: 'Calculado pelo simulador: recursos confirmados cobrem a exigência do visto e o orçamento.',
+  planoViavel: 'Calculado pelo simulador: recursos confirmados cobrem a exigência do visto e o orçamento, com todos os custos preenchidos.',
   temBolsas: 'Marcado quando você salva uma bolsa no buscador (ou registra que nenhuma se aplica).',
   bolsaEnviada: 'Marcado quando uma candidatura a bolsa está como "enviada".',
   bolsaDecidida: 'Marcado quando você registra o resultado de uma bolsa.',
@@ -803,7 +817,7 @@ export function missionDetail(user, jr, id, now = new Date()) {
       valor: o.tipo === 'situacao' ? ctx.situacao[o.campo] : o.campo ? ctx.dados[o.campo] || '' : null,
       opcoes: o.tipo === 'situacao' ? SITUACAO[o.campo] : o.tipo === 'escolha' ? o.opcoes : null,
       acao: o.tipo === 'auto' && AUTO_ROUTE[o.regra] ? { rota: AUTO_ROUTE[o.regra][0], rotulo: AUTO_ROUTE[o.regra][1] } : null,
-      dica: o.tipo === 'auto' ? AUTO_HINTS[o.regra] : o.tipo === 'situacao' ? 'Decisão externa registrada por você: a plataforma não consulta o sistema oficial.' : o.tipo === 'escolha' && o.campo === 'faseDua' ? 'A Fase 1 é só para nacionalidade estrangeira. Em qualquer fase, com título estrangeiro, o título precisa estar concluído até a data-limite da fase. Na Fase 1, confirme no portal que o seu mestrado tem vagas.' : o.tipo === 'escolha' && o.campo === 'rotaVisto' ? 'A escolha mostra só as etapas do caminho escolhido (consulado: Missões 5.1 a 5.9; na Espanha: Missões 7.10 a 7.12) e ajusta os documentos. Você pode mudar depois.' : null,
+      dica: o.tipo === 'auto' ? autoHint(o.regra, ctx, _objetivos[i].feito) : o.tipo === 'situacao' ? 'Decisão externa registrada por você: a plataforma não consulta o sistema oficial.' : o.tipo === 'escolha' && o.campo === 'faseDua' ? 'A Fase 1 é só para nacionalidade estrangeira. Em qualquer fase, com título estrangeiro, o título precisa estar concluído até a data-limite da fase. Na Fase 1, confirme no portal que o seu mestrado tem vagas.' : o.tipo === 'escolha' && o.campo === 'rotaVisto' ? 'A escolha mostra só as etapas do caminho escolhido (consulado: Missões 5.1 a 5.9; na Espanha: Missões 7.10 a 7.12) e ajusta os documentos. Você pode mudar depois.' : null,
     })),
     documentos: (def.documentos || []).map((docId) => {
       const d = DOCUMENTS.find((x) => x.id === docId);
@@ -891,6 +905,8 @@ export function setObjective(user, jr, missionId, objId, { feito, valor }) {
 
   if (obj.tipo === 'data') {
     if (valor && !isCalendarDate(valor)) throw new JourneyError(400, 'Data inválida.');
+    // A data de entrada (Missão 7.1) conta o prazo legal da TIE: mesma validação do registro da chegada.
+    if (valor && obj.campo === 'dataEntrada') validEntry(valor, new Date());
     if (valor) journey.dados[obj.campo] = valor;
     else delete journey.dados[obj.campo];
   } else if (obj.tipo === 'escolha') {
@@ -1109,6 +1125,9 @@ export function deleteNote(jr, missionId, noteId) {
 function validEntry(dataEntrada, now) {
   if (!isCalendarDate(dataEntrada || '')) throw new JourneyError(400, 'Informe a data de entrada na Espanha.');
   if (dataEntrada > todayMadrid(now)) throw new JourneyError(400, 'A data de entrada não pode estar no futuro.');
+  // Mais de 5 anos atrás é quase sempre erro de digitação (1901, 2002…) e zeraria o prazo da TIE.
+  const limite = new Date(now); limite.setFullYear(limite.getFullYear() - 5);
+  if (dataEntrada < limite.toISOString().slice(0, 10)) throw new JourneyError(400, 'Confira a data de entrada: ela está há mais de 5 anos.');
 }
 
 // Registra etapas já cumpridas fora da Estuvia. Nunca rebaixa uma situação nem desfaz conclusões.

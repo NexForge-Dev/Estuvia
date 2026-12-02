@@ -65,7 +65,9 @@ export function opportunityState(o, windows, events, health = {}, channel = null
   const base = { fases, atualizacaoPendente: pendente };
 
   if (o.suspensao) return { ...base, estado: 'suspenso', motivo: o.suspensao.motivo };
-  if (windows.length && staleHours > STALE_AFTER_HOURS) return { ...base, estado: 'desatualizado' };
+  // Também sem datas: "não anunciado" só vale enquanto a fonte do calendário está sendo consultada.
+  // Com a coleta parada, o calendário do ano seguinte pode ter saído sem o Radar ver.
+  if (staleHours > STALE_AFTER_HOURS && (windows.length || health.ultimaVerificacaoOk)) return { ...base, estado: 'desatualizado' };
 
   const pick = (s) => fases.find((f) => f.estado === s);
   const aberta = pick('abertas');

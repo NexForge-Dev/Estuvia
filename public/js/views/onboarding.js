@@ -369,8 +369,15 @@ export async function onboardingView() {
       } },
     { id: 'etapa', grupo: 'destino', rotulo: 'Onde você está', titulo: () => 'Você já começou o processo?',
       ok: () => Boolean(stage()), valor: () => stage()?.rotulo || '',
-      corpo: () => options(etapas.map((e) => option(e.rotulo, { selected: draft.etapa === e.id, fk: `etapa-${e.id}`,
-        onPick: () => pick({ etapa: e.id, confirmaEtapa: e.id === draft.etapa ? draft.confirmaEtapa : false, ...(e.exigeDataEntrada ? {} : { dataEntrada: '' }) }) }))) },
+      corpo: () => [options(etapas.map((e) => option(e.rotulo, { selected: draft.etapa === e.id, fk: `etapa-${e.id}`,
+        onPick: () => pick({ etapa: e.id, confirmaEtapa: e.id === draft.etapa ? draft.confirmaEtapa : false, ...(e.exigeDataEntrada ? {} : { dataEntrada: '' }) }) }))),
+        // docs/27 §3: etapa além do começo sem mestrado definido → aviso e atalho para escolher o mestrado
+        // (sem ele a jornada fica na Rodada 1, "Encontrar meu mestrado", mesmo com admissão ou visto).
+        !draft.programaId && draft.etapa && draft.etapa !== 'inicio'
+          ? h('div', { class: 'ob-warn', role: 'status' },
+            h('p', {}, 'Esta etapa pressupõe um mestrado definido. Sem ele, o seu plano começa em "Encontrar meu mestrado".'),
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => goTo('mestrado', -1) }, 'Escolher meu mestrado agora'))
+          : null] },
     { id: 'dataEntrada', grupo: 'destino', rotulo: 'Chegada', mostra: () => naEspanha(), titulo: () => 'Quando você chegou na Espanha?',
       ok: () => /^\d{4}-\d{2}-\d{2}$/.test(draft.dataEntrada || ''), valor: () => (draft.dataEntrada || '').split('-').reverse().join('/'),
       corpo: () => {
@@ -523,15 +530,25 @@ export async function onboardingView() {
         done.push('requisitos'); show();
       }
       current = 'jornada';
-      // Repetição após falha: reaproveita a jornada criada na tentativa anterior (nunca cria outra).
+      // Repetição após falha: reaproveita a jornada criada na tentativa anterior (nunca cria outra) — mas só
+      // se o destino é o mesmo. Se a pessoa voltou à revisão e trocou universidade, mestrado, ano ou duração,
+      // a jornada antiga (com o destino errado) é apagada e outra é criada.
+      const body = { universidadeId: draft.universidadeId, anoAcademico: draft.anoAcademico, duracaoMeses: draft.duracaoOpcao === 'nao-sei' ? null : draft.duracaoMeses };
+      if (draft.programaId) body.programaId = draft.programaId;
+      if (inicioAulas()) Object.assign(body, { inicioAulas: inicioAulas(), inicioAulasAproximado: true });
+      const destino = JSON.stringify(body);
       let journey = null;
-      if (draft.journeyId) journey = await api.get(`/journeys/${draft.journeyId}`).then((r) => r.journey).catch(() => null);
+      if (draft.journeyId) {
+        journey = await api.get(`/journeys/${draft.journeyId}`).then((r) => r.journey).catch(() => null);
+        if (journey && draft.journeyDestino !== destino) {
+          await api.del(`/journeys/${draft.journeyId}`);
+          journey = null;
+        }
+      }
       if (!journey) {
-        const body = { universidadeId: draft.universidadeId, anoAcademico: draft.anoAcademico, duracaoMeses: draft.duracaoOpcao === 'nao-sei' ? null : draft.duracaoMeses };
-        if (draft.programaId) body.programaId = draft.programaId;
-        if (inicioAulas()) Object.assign(body, { inicioAulas: inicioAulas(), inicioAulasAproximado: true });
         journey = (await api.post('/journeys', body)).journey;
         draft.journeyId = journey.id;
+        draft.journeyDestino = destino;
         persist();
       }
       done.push('jornada'); show();

@@ -585,7 +585,9 @@ async function runSourceUnlocked(sourceId, { fetchImpl, now = Date.now(), origem
   const latestDuaCycle = data().windows.filter((w) => w.procedimentoId === 'dua-masteres').map((w) => w.anoAcademico).sort().at(-1) || null;
   const fasesDua = [...new Set(data().windows.filter((w) => w.procedimentoId === 'dua-masteres' && w.anoAcademico === latestDuaCycle).map((w) => Number(w.fase)).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
   const targets = source.conector === 'ugr-program'
-    ? data().programs.filter((p) => p.fichaUrl && !p.ausenteNoCatalogo)
+    // Só fichas da própria UGR: os mestrados vindos do catálogo do DUA têm fichaUrl na Junta, que este
+    // conector não lê (antes vinham primeiro na fila, falhavam sempre e nenhuma ficha UGR era atualizada).
+    ? data().programs.filter((p) => p.fichaUrl?.startsWith(source.url) && !p.ausenteNoCatalogo)
       .sort((a, b) => (a.ficha?.verificadaEm || '').localeCompare(b.ficha?.verificadaEm || ''))
       .slice(0, lote ?? (source.lote || 10))
       .map((p) => ({ url: p.fichaUrl, programId: p.id }))
