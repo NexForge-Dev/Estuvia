@@ -180,9 +180,9 @@ router.get('/export', (req, res) => {
 // Exclusão definitiva da conta, com reconfirmação de senha.
 router.delete('/', authUserLimiter, async (req, res) => {
   const parsed = z.object({ senha: z.string().min(1).max(128) }).safeParse(req.body);
-  if (!parsed.success || !(await verifyPassword(parsed.data.senha, req.user.passwordHash))) {
-    return res.status(401).json({ error: 'Senha incorreta.' });
-  }
+  // 400/403, não 401: 401 significa sessão expirada e faz a interface voltar ao login.
+  if (!parsed.success) return res.status(400).json({ error: 'Informe sua senha para confirmar.' });
+  if (!(await verifyPassword(parsed.data.senha, req.user.passwordHash))) return res.status(403).json({ error: 'Senha incorreta.' });
   await purgeCommunityUser(req.user.id); // posts, comentários, curtidas e imagens (LGPD)
   await forgetUser(req.user.id); // inscrições e alertas do Radar
   await purgeUserDocuments(req.user.id); // arquivos cifrados da carteira de documentos

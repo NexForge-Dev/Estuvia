@@ -571,7 +571,7 @@ export function listDocuments(user, jr, { q, categoria, etapa, exigencia, estado
 // ---------------------------------------------------------------------------
 
 export const publicFile = (f, token = null) => ({
-  id: f.id, nome: f.nome, mime: f.mime, tamanho: f.tamanho, criadoEm: f.criadoEm, versao: f.versao, papel: f.papel || 'original', papelLabel: FILE_ROLES[f.papel || 'original'],
+  id: f.id, serie: f.serie || f.id, nome: f.nome, mime: f.mime, tamanho: f.tamanho, criadoEm: f.criadoEm, versao: f.versao, papel: f.papel || 'original', papelLabel: FILE_ROLES[f.papel || 'original'],
   url: token ? `/api/documents/files/${f.id}?t=${token(f.id)}` : `/api/documents/files/${f.id}`,
 });
 

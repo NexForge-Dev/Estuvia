@@ -262,7 +262,7 @@ test('logout geral invalida sessões e exclusão de conta exige senha', async ()
   assert.equal((await other('GET', '/me')).status, 401);
   const again = client();
   await again('POST', '/auth/login', { email: USER.email, senha: USER.senha });
-  assert.equal((await again('DELETE', '/me', { senha: 'errada' })).status, 401);
+  assert.equal((await again('DELETE', '/me', { senha: 'errada' })).status, 403);
   assert.equal((await again('DELETE', '/me', { senha: USER.senha })).status, 200);
   assert.equal((await again('POST', '/auth/login', { email: USER.email, senha: USER.senha })).status, 401);
 });

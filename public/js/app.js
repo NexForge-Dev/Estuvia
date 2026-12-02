@@ -435,8 +435,16 @@ function closeSidebar() {
   document.getElementById('menu-btn').setAttribute('aria-expanded', 'false');
 }
 
-export async function logout() {
-  await api.post('/auth/logout').catch(() => {});
+// Sessão expirada com a aba aberta (api.js): limpa o estado local e leva ao login, em vez de deixar
+// telas com dados antigos e gravações que falham caladas.
+window.addEventListener('estuvia:sessao-expirada', () => {
+  if (!state.me) return;
+  clearSession();
+  toast('Sua sessão expirou. Entre de novo para continuar.', 'info');
+  go('/entrar');
+});
+
+function clearSession() {
   lastView = null;
   state.me = null;
   state.content.privado = false;
@@ -445,7 +453,12 @@ export async function logout() {
   resetChat();
   resetMentor();
   applyPersonalization();
-  toast('Até logo! Sua jornada fica salva.');
+}
+
+export async function logout({ silent = false } = {}) {
+  await api.post('/auth/logout').catch(() => {});
+  clearSession();
+  if (!silent) toast('Até logo! Sua jornada fica salva.');
   go('/');
 }
 

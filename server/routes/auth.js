@@ -205,7 +205,7 @@ router.post('/change-password', requireAuth, authUserLimiter, async (req, res) =
   const parsed = z.object({ atual: z.string().min(1).max(128), nova: password }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: firstError(parsed) });
   if (!(await verifyPassword(parsed.data.atual, req.user.passwordHash))) {
-    return res.status(401).json({ error: 'Senha atual incorreta.' });
+    return res.status(403).json({ error: 'Senha atual incorreta.' }); // 401 = sessão expirada na interface
   }
   const passwordHash = await hashPassword(parsed.data.nova);
   const user = await users.update(req.user.id, (u) => { u.passwordHash = passwordHash; u.tokenVersion += 1; delete u.passwordReset; });

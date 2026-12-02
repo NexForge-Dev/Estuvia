@@ -18,8 +18,13 @@ function takeWarm(url) {
   return Date.now() - w.at < PREFETCH_MS ? w.promise : null;
 }
 
-async function parse(res) {
+async function parse(res, url = '') {
   const data = await res.json().catch(() => ({}));
+  // Sessão expirada (8 h) ou revogada com a aba aberta: avisa o app, que leva para o login. As rotas de
+  // /auth respondem 401 por senha errada no login e não contam. Senha errada em outras telas é 403.
+  if (res.status === 401 && !url.startsWith('/auth/') && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('estuvia:sessao-expirada'));
+  }
   if (!res.ok) {
     const err = new Error(data.error || 'Não foi possível concluir. Tente novamente.');
     err.status = res.status;
@@ -37,7 +42,7 @@ async function request(method, url, body) {
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' },
       body: body === undefined ? undefined : JSON.stringify(body),
-    }));
+    }), url);
   } finally {
     if (mutation) dropWarm(); // o que foi pedido durante a gravação pode ter lido o estado anterior
   }
@@ -58,7 +63,7 @@ export const api = {
   // Respostas que o js/preboot.js já pediu enquanto os módulos ainda baixavam (GETs da abertura).
   adopt(url, response) {
     if (!response) return;
-    const promise = Promise.resolve(response).then(parse);
+    const promise = Promise.resolve(response).then((r) => parse(r, url));
     promise.catch(() => {});
     warm.set(url, { at: Date.now(), promise });
   },

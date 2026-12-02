@@ -22,7 +22,8 @@ const router = Router();
 router.use(requireAuth);
 
 const DOC_IDS = DOCUMENTS.map((d) => d.id);
-const MAX_BYTES = 10 * 1024 * 1024;
+// Limite da Vercel: 4,5 MB por requisição e por resposta (download). 4 MB deixa folga para os cabeçalhos.
+const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_FILES = 80;
 const MAX_TOTAL = 200 * 1024 * 1024;
 const LINK_TTL_S = 15 * 60;
@@ -455,8 +456,12 @@ router.post('/:docId/files', documentUploadLimiter, express.raw({ type: ['applic
     return res.status(415).json({ error: 'Este PDF tem conteúdo ativo (scripts ou arquivos embutidos) e foi recusado por segurança. Gere o PDF de novo (ex.: "Imprimir como PDF") ou envie uma foto.' });
   }
   const mine = req.user.docFiles || [];
-  const serie = typeof req.query.serie === 'string' ? req.query.serie : null;
-  const prev = serie ? mine.filter((f) => f.serie === serie && f.docId === doc.id) : [];
+  // A interface manda o id do arquivo mostrado (a versão mais recente), não o id da série: aceita os dois.
+  // Antes só a série era aceita, e a 2ª substituição (v2 → v3) sempre dava 404.
+  const pedido = typeof req.query.serie === 'string' ? req.query.serie : null;
+  const alvo = pedido ? mine.find((f) => f.docId === doc.id && (f.serie === pedido || f.id === pedido)) : null;
+  const serie = pedido ? (alvo ? alvo.serie || alvo.id : pedido) : null;
+  const prev = serie ? mine.filter((f) => (f.serie || f.id) === serie && f.docId === doc.id) : [];
   if (serie && !prev.length) return res.status(404).json({ error: 'Arquivo a substituir não encontrado.' });
   const keepVersions = req.user.docPrefs?.versoes !== false;
   const freed = serie && !keepVersions ? prev : [];

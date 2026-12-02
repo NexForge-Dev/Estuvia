@@ -88,7 +88,9 @@ export async function financeView() {
     return h('section', { class: 'fp-hero' },
       h('div', { class: 'fp-main card' },
         h('p', { class: 'eyebrow' }, 'Quanto preciso planejar para minha jornada?'),
-        h('strong', { class: 'fp-big' }, eur(p.orcamento)),
+        // Sem aluguel o total fica 3–4× abaixo do real (só 2 cidades têm faixa publicada): nunca mostrar como total.
+        semMoradia(p) ? h('strong', { class: 'fp-big' }, h('small', {}, 'mais de '), eur(p.orcamento)) : h('strong', { class: 'fp-big' }, eur(p.orcamento)),
+        semMoradia(p) ? h('p', { class: 'fp-gap' }, `Ainda sem o aluguel, o maior custo. ${p.destino?.cidade ? `Nenhuma universidade de ${p.destino.cidade} publica uma faixa de preço de quarto` : 'Não há faixa de preço de quarto publicada para o seu destino'}: informe o valor de um anúncio real em "Editar meus custos" ou escolha uma moradia no Meu novo lar.`) : null,
         p.cambio ? h('p', { class: 'fp-brl' }, `≈ ${brl(p.orcamento * p.cambio)}`, h('small', {}, ` · câmbio R$ ${p.cambio.toFixed(2).replace('.', ',')} (${fx.origem === 'manual' ? 'informado por você' : `${fx.fonte}, ${fmtDate(fx.data)}${fx.desatualizada ? ', pode estar desatualizado' : ''}`})`)) : h('p', { class: 'fp-brl muted' }, h('a', { href: '#/financiamento#cambio', onClick: (e) => { e.preventDefault(); go('cambio'); } }, 'Informe o câmbio'), ' para ver em reais.'),
         p.jaPago ? h('p', { class: 'small muted' }, `Já pago: ${eur(p.jaPago)} · falta desembolsar ${eur(p.aDesembolsar)}`) : null,
         declared(p.orcamentoDeclarado, p.parcial),
@@ -153,17 +155,18 @@ export async function financeView() {
   }
 
   // ---------- Perfil de gastos e cenários ----------
+  function semMoradia(p) { return p.faltamInformar.includes('moradia'); }
   function profiles(p) {
     const estimated = p.itens.filter((i) => i.origemTipo === 'premissa' && i.fonte);
     return h('section', { class: 'fp-scen' },
       h('div', { class: 'section-head' }, h('h2', {}, 'Compare cenários'), h('span', { class: 'muted small' }, 'Mudar o perfil não apaga o que você já informou')),
       h('div', { class: 'fp-scen-grid' }, p.cenarios.map((c) => h('article', { class: `fp-scen-card card ${p.perfil === c.perfil ? 'on' : ''}` },
         h('div', { class: 'row between' }, h('strong', {}, c.label), p.perfil === c.perfil ? h('span', { class: 'tag tag-ok' }, 'Em uso') : null),
-        h('p', { class: 'small muted' }, c.resumo),
+        h('p', { class: 'small muted' }, semMoradia(p) ? 'Sem faixa de aluguel publicada para o destino: este cenário ainda não inclui moradia.' : c.resumo),
         h('dl', {},
           h('dt', {}, 'Instalação'), h('dd', {}, eur(c.instalacao)),
           h('dt', {}, 'Por mês'), h('dd', {}, eur(c.mensal)),
-          h('dt', {}, 'Total'), h('dd', { class: 'strong' }, eur(c.orcamento)),
+          h('dt', {}, 'Total'), h('dd', { class: 'strong' }, semMoradia(p) ? `${eur(c.orcamento)} + aluguel` : eur(c.orcamento)),
           h('dt', {}, 'Reserva'), h('dd', {}, eur(c.reserva)),
           p.informouRecursos ? [h('dt', {}, 'Seus recursos'), h('dd', { class: c.diferenca < 0 ? 'neg' : 'pos' }, c.diferenca < 0 ? `faltam ${eur(-c.diferenca)}` : `sobram ${eur(c.diferenca)}`)] : null),
         p.perfil === c.perfil ? null : h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => call('put', '/finance', { perfil: c.perfil }) }, 'Usar este cenário')))),
