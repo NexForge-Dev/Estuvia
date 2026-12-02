@@ -171,3 +171,11 @@ test('admin com verificação em duas etapas: senha só rende desafio, código u
   const s2 = await again('POST', '/auth/login', { email: 'chefe@lanc.dev', senha: 'admin-seguro-123' });
   assert.equal((await again('POST', '/auth/login/mfa', { desafio: s2.data.desafio, codigo: proximo })).status, 400, 'código já usado');
 });
+
+test('Mentor IA: "Adicionei à sua agenda" sem confirmação é barrado pela guarda', async () => {
+  const { guardOutput } = await import('../server/ai/guard.js');
+  for (const frase of ['Adicionei à sua agenda a revisão de amanhã.', 'Coloquei o prazo no seu calendário.', 'Incluí a tarefa na sua lista.']) {
+    assert.deepEqual(guardOutput(frase, { systemPrompt: 'x' }).bloqueios, ['acao-falsa'], frase);
+  }
+  assert.deepEqual(guardOutput('Posso adicionar à sua agenda se você confirmar.', { systemPrompt: 'x' }).bloqueios, []);
+});
