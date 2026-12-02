@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["dub1"],
+  "fluid": true,
   "functions": {
     "api/index.js": {
       "memory": 1024,
