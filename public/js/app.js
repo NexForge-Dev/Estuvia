@@ -221,7 +221,7 @@ const routes = [
   { path: /^\/oportunidades$/, view: lazy('./views/radar.js', 'radarView'), auth: true },
   { path: /^\/oportunidades\/([\w-]+)$/, view: lazy('./views/radar.js', 'radarDetailView'), auth: true },
   { path: /^\/radar\/admin$/, view: lazy('./views/radar-admin.js', 'radarAdminView'), auth: true },
-  { path: /^\/admin(?:\/(inscricoes|uso|ia|eventos|status|logs))?$/, view: lazy('./views/admin.js', 'adminView'), auth: true },
+  { path: /^\/admin(?:\/(inscricoes|uso|ia|eventos|status|logs|seguranca))?$/, view: lazy('./views/admin.js', 'adminView'), auth: true },
   { path: /^\/admin\/aluno\/([\w-]+)$/, view: lazy('./views/admin.js', 'adminStudentView'), auth: true },
   { path: /^\/conquistas$/, view: lazy('./achievements.js', 'achievementsView'), auth: true },
   { path: /^\/comunidade(?:\/(post|grupos|grupo|radar|salvos|oportunidades|moderacao|missao)(?:\/([\w.-]+))?)?$/, view: lazy('./views/community.js', 'communityView'), auth: true },
@@ -374,6 +374,7 @@ const NAV_ADMIN = [
   { href: '/admin/eventos', label: 'Eventos', icon: 'clock' },
   { href: '/admin/status', label: 'Status', icon: 'pulse' },
   { href: '/admin/logs', label: 'Logs', icon: 'terminal' },
+  { href: '/admin/seguranca', label: 'Segurança', icon: 'lock' },
   { href: '/radar/admin', label: 'Radar', icon: 'globe' },
   { href: '/comunidade/moderacao', label: 'Moderação', icon: 'scale' },
 ];

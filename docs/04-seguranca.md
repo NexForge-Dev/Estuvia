@@ -6,7 +6,8 @@
 |---|---|---|
 | Vazamento de senhas | **scrypt** (N=16384, r=8, p=1), sal aleatório por usuário, comparação em tempo constante | `security.js#hashPassword` |
 | Enumeração de contas | Mensagem genérica "E-mail ou senha incorretos" e hash fictício para gastar o mesmo tempo quando o e-mail não existe | `routes/auth.js` |
-| Força bruta | Rate limit: 20 tentativas / 15 min em auth, 120 req/min na API, 40 perguntas/h ao assistente | `security.js` |
+| Força bruta | Rate limit por IP: 60 tentativas / 15 min em auth, 600 req/min na API; por conta: bloqueio após 10 senhas erradas, 20 ações sensíveis / 15 min, 40 perguntas/h ao assistente. Na Vercel o IP vem do `X-Forwarded-For` que a própria Vercel reescreve (`trust proxy` 1); fora dela, sem proxy, esse cabeçalho não é confiável | `security.js`, `routes/auth.js` |
+| Admin com acesso a todos os alunos | Verificação em duas etapas (TOTP, app autenticador). Em produção o painel responde 403 `mfa-obrigatorio` até o admin ativar em `/admin/seguranca`; o código vale uma vez; o desafio entre senha e código usa chave própria e não serve como sessão. Emergência (celular perdido): `ADMIN_MFA_OFF=1` na Vercel, entrar, gerar chave nova e remover a variável | `mfa.js`, `routes/admin.js`, `security.js#requireAdmin` |
 | Roubo de sessão por XSS | JWT em cookie **httpOnly**, **SameSite=Strict** e **Secure** em produção; expira em 8 h | `issueSession` |
 | XSS | CSP restritiva (`script-src 'self'`, sem inline), renderização só com `textContent`, markdown mínimo seguro | `security.js`, `public/js/ui.js` |
 | CSRF | SameSite=Strict, cabeçalho obrigatório `X-Requested-With` em métodos de escrita e checagem de `Origin` | `csrfGuard` |

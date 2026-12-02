@@ -4,7 +4,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { isoDate } from './validators.js';
 import { users, audit, newId } from '../store.js';
-import { requireAuth, requireAdmin, isAdmin, isModerator, ROLES, authUserLimiter, verifyPassword, clientInfo } from '../security.js';
+import { requireAuth, requireAdmin, isAdmin, isModerator, ROLES, authUserLimiter, verifyPassword, clientInfo, issueSession } from '../security.js';
+import { mfaActive, newSecret, otpauthUrl, verifyTotp } from '../mfa.js';
 import { isRadarAdmin } from './radar-admin.js';
 import { config } from '../config.js';
 import { emailEnabled, sendEmail } from '../email.js';
@@ -26,6 +27,34 @@ import { allDocRules, setDocRule } from '../document-rules.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
+
+// ---------- Verificação em duas etapas (TOTP) do próprio admin ----------
+// Em produção o resto do painel responde 403 "mfa-obrigatorio" até isto estar ativo (security.js → requireAdmin).
+router.get('/mfa', (req, res) => {
+  res.json({ ativo: mfaActive(req.user), obrigatorio: config.isProd, ativadoEm: req.user.mfa?.ativadoEm || null });
+});
+
+// Gera um segredo novo (pendente até ser confirmado com um código). Pede a senha de novo.
+router.post('/mfa/iniciar', authUserLimiter, async (req, res) => {
+  const parsed = z.object({ senha: z.string().min(1).max(128) }).safeParse(req.body);
+  if (!parsed.success || !(await verifyPassword(parsed.data.senha, req.user.passwordHash))) return res.status(403).json({ error: 'Senha incorreta.' });
+  const segredo = newSecret();
+  await users.update(req.user.id, (u) => { u.mfa = { ...(u.mfa || {}), pendente: segredo, pendenteEm: new Date().toISOString() }; });
+  res.json({ segredo, otpauth: otpauthUrl(segredo, req.user.email) });
+});
+
+router.post('/mfa/confirmar', authUserLimiter, async (req, res) => {
+  const parsed = z.object({ codigo: z.string().min(6).max(12) }).safeParse(req.body);
+  const pendente = req.user.mfa?.pendente;
+  if (!pendente || Date.now() - Date.parse(req.user.mfa.pendenteEm || 0) > 30 * MIN) return res.status(409).json({ error: 'Comece de novo: gere uma chave nova.' });
+  const passo = parsed.success ? verifyTotp(pendente, parsed.data.codigo) : null;
+  if (passo === null) return res.status(400).json({ error: 'Código incorreto. Confira se o relógio do celular está certo e tente o código atual.' });
+  // Ativar ou trocar o fator derruba as outras sessões do admin (tokenVersion); esta continua com cookie novo.
+  const user = await users.update(req.user.id, (u) => { u.mfa = { ativo: true, segredo: pendente, ativadoEm: new Date().toISOString(), ultimoPasso: passo }; u.tokenVersion += 1; });
+  issueSession(res, user);
+  await audit.log({ action: 'admin.mfa-enabled', userId: req.user.id, ...clientInfo(req) });
+  res.json({ ativo: true });
+});
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
