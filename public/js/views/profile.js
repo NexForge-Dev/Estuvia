@@ -130,7 +130,7 @@ function AccountPanel() {
     h('button', { class: 'btn btn-danger', type: 'submit' }, 'Excluir minha conta e meus dados'));
   del.addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await api.del('/me', Object.fromEntries(new FormData(del))); toast('Conta excluída.', 'ok'); await logout(); } catch (ex) { toast(ex.message, 'err'); }
+    try { await api.del('/me', Object.fromEntries(new FormData(del))); toast('Conta excluída.', 'ok'); await logout({ silent: true }); } catch (ex) { toast(ex.message, 'err'); }
   });
   const acao = (iconName, titulo, desc, control) => h('div', { class: 'prf-action' },
     h('span', { class: 'prf-action-icon', 'aria-hidden': 'true' }, icon(iconName, { size: 16 })),

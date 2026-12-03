@@ -376,10 +376,44 @@ function logsPage(root) {
 
 // ---------- Visão geral (alunos, inscrições, uso, IA, eventos) ----------
 
+// Verificação em duas etapas: em produção o painel só abre com ela ativa (o servidor responde 403 "mfa-obrigatorio").
+function mfaSetupPage(root, status) {
+  const senha = h('input', { type: 'password', class: 'input', autocomplete: 'current-password', 'aria-label': 'Sua senha' });
+  const codigo = h('input', { class: 'input', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, 'aria-label': 'Código de 6 dígitos', placeholder: '123456' });
+  const area = h('div', { class: 'stack' });
+  const gerar = h('button', { class: 'btn btn-cta', type: 'button' }, 'Gerar chave');
+  gerar.addEventListener('click', async () => {
+    try {
+      const r = await api.post('/admin/mfa/iniciar', { senha: senha.value });
+      const confirmar = h('button', { class: 'btn btn-cta', type: 'button' }, 'Ativar');
+      confirmar.addEventListener('click', async () => {
+        try { await api.post('/admin/mfa/confirmar', { codigo: codigo.value.trim() }); toast('Verificação em duas etapas ativada.', 'ok'); location.reload(); } catch (e) { toast(e.message, 'err'); }
+      });
+      mount(area,
+        h('p', {}, '2. No aplicativo autenticador (Google Authenticator, Microsoft Authenticator, 1Password…), escolha "inserir chave manualmente" e digite:'),
+        h('p', {}, h('code', { class: 'adm-mfa-key' }, r.segredo.replace(/(.{4})/g, '$1 ').trim())),
+        h('p', { class: 'muted small' }, 'Conta: Estuvia · tipo: baseado em tempo. Guarde esta chave num cofre de senhas: ela recupera o acesso se você trocar de celular.'),
+        h('label', { class: 'field' }, h('span', { class: 'field-label' }, '3. Digite o código de 6 dígitos que o aplicativo mostra'), codigo),
+        confirmar);
+    } catch (e) { toast(e.message, 'err'); }
+  });
+  mount(root,
+    h('h1', {}, 'Verificação em duas etapas'),
+    h('p', {}, status.ativo
+      ? 'Ativa. Para trocar de celular, gere uma chave nova: a anterior deixa de valer.'
+      : 'O painel mostra dados de todos os alunos. Para abrir, ative um código do aplicativo autenticador além da senha.'),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, '1. Confirme sua senha'), senha),
+    gerar, area);
+  return root;
+}
+
 export async function adminView(section = 'alunos') {
   const root = h('div', { class: 'rd adm stack' });
   const startPath = currentPath();
   let refreshFn = null;
+
+  const mfa = await api.get('/admin/mfa').catch(() => null);
+  if (section === 'seguranca' || (mfa && mfa.obrigatorio && !mfa.ativo)) return mfaSetupPage(root, mfa || { ativo: false });
 
   if (section === 'status') {
     await statusPage(root);

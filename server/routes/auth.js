@@ -9,6 +9,7 @@ import { config, supportHint } from '../config.js';
 import { LEGAL_VERSION, MIN_AGE } from '../content/legal.js';
 import { sendEmail, emailEnabled } from '../email.js';
 import { RESET_TTL_MS, hashToken, newResetToken, resetLink } from '../password-reset.js';
+import { mfaActive, mfaAtLogin, mfaChallenge, readChallenge, verifyTotp } from '../mfa.js';
 
 const router = Router();
 
@@ -182,10 +183,37 @@ router.post('/login', authLimiter, async (req, res) => {
     await audit.log({ action: 'login-blocked', userId: user.id, ...clientInfo(req) });
     return res.status(403).json({ error: `Sua conta está suspensa. ${supportHint()}` });
   }
+  // Segundo fator (admin com MFA ativo): a senha certa só rende um desafio de 5 min; a sessão sai em /login/mfa.
+  if (mfaAtLogin(user)) {
+    await audit.log({ action: 'login-mfa-pending', userId: user.id, ...clientInfo(req) });
+    return res.json({ mfa: true, desafio: mfaChallenge(user) });
+  }
   await audit.log({ action: 'login', userId: user.id, ...clientInfo(req), ...(until ? { durante: 'bloqueio', dispositivo: 'conhecido' } : {}) });
   issueSession(res, user);
   rememberDevice(res, user);
   res.json({ user: publicUser(user), tips: personalTips(user) }); // mesmo formato de GET /me: o app entra sem pedir /me
+});
+
+// Código do aplicativo autenticador depois da senha. Erros contam no bloqueio da conta (10 falhas).
+router.post('/login/mfa', authLimiter, async (req, res) => {
+  const parsed = z.object({ desafio: z.string().min(10).max(2000), codigo: z.string().min(6).max(12) }).safeParse(req.body);
+  const p = parsed.success ? readChallenge(parsed.data.desafio) : null;
+  const user = p ? users.findById(p.sub) : null;
+  if (!user || user.tokenVersion !== p.v || !mfaActive(user)) return res.status(401).json({ error: 'A verificação expirou. Entre de novo com e-mail e senha.' });
+  if (lockedUntil(user)) return res.status(429).json({ error: 'Muitas tentativas erradas nesta conta. Aguarde e entre de novo.' });
+  if (user.blocked) return res.status(403).json({ error: `Sua conta está suspensa. ${supportHint()}` });
+  const passo = verifyTotp(user.mfa.segredo, parsed.data.codigo);
+  // Um código vale uma vez só (quem o viu por cima do ombro não reaproveita dentro dos 30 s).
+  if (passo === null || (user.mfa.ultimoPasso && passo <= user.mfa.ultimoPasso)) {
+    await registerFailure(user, { trusted: false });
+    await audit.log({ action: 'login-mfa-failed', userId: user.id, ...clientInfo(req) });
+    return res.status(400).json({ error: 'Código incorreto. Confira o código no aplicativo autenticador.' });
+  }
+  await users.touch(user.id, (u) => { u.mfa.ultimoPasso = passo; delete u.loginFalhas; delete u.loginLock; });
+  await audit.log({ action: 'login', userId: user.id, mfa: true, ...clientInfo(req) });
+  issueSession(res, user);
+  rememberDevice(res, user);
+  res.json({ user: publicUser(user), tips: personalTips(user) });
 });
 
 router.post('/logout', async (req, res) => {
@@ -205,7 +233,7 @@ router.post('/change-password', requireAuth, authUserLimiter, async (req, res) =
   const parsed = z.object({ atual: z.string().min(1).max(128), nova: password }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: firstError(parsed) });
   if (!(await verifyPassword(parsed.data.atual, req.user.passwordHash))) {
-    return res.status(401).json({ error: 'Senha atual incorreta.' });
+    return res.status(403).json({ error: 'Senha atual incorreta.' }); // 401 = sessão expirada na interface
   }
   const passwordHash = await hashPassword(parsed.data.nova);
   const user = await users.update(req.user.id, (u) => { u.passwordHash = passwordHash; u.tokenVersion += 1; delete u.passwordReset; });

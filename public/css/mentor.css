@@ -37,7 +37,7 @@
 .mt-quick .chip, .mt-sug .chip { font-size: .78rem; padding: 6px 11px; }
 .mt-sug { margin-top: 10px; }
 .mt-form { display: flex; gap: 8px; padding: 10px 16px 14px; align-items: flex-end; }
-.mt-form textarea { flex: 1; resize: none; min-height: 42px; max-height: 140px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text); font: inherit; }
+.mt-form textarea { flex: 1; resize: none; min-height: 42px; max-height: 140px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text); font: inherit; font-size: max(16px, 1em); } /* < 16px faz o iPhone dar zoom ao focar */
 .mt-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .mt-send { height: 42px; width: 46px; padding: 0; display: grid; place-items: center; }
 
@@ -118,7 +118,7 @@
 .mt-warn { list-style: none; padding: 0; color: var(--warn); margin: 4px 0 0; }
 .mt-edit { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 .mt-edit label { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
-.mt-edit input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text); font: inherit; }
+.mt-edit input { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text); font: inherit; font-size: max(16px, 1em); } /* < 16px faz o iPhone dar zoom ao focar */
 .mt-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .mt-status { font-size: .82rem; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
 .mt-status.ok { color: var(--ok); }

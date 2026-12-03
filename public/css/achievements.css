@@ -7,7 +7,7 @@
 
 .ach-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .ach-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.ach-card.locked { opacity: .72; }
+.ach-card.locked { opacity: 1; } /* texto legível (WCAG AA): só a medalha fica apagada */
 .ach-card.locked .ach-medal { filter: grayscale(1); opacity: .6; }
 .ach-card.won { box-shadow: var(--shadow); border-color: var(--medal); }
 .ach-card p { margin: 4px 0 6px; }

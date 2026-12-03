@@ -16,6 +16,7 @@ import { languageRequirements } from './connectors/dua-program.js';
 // na hora, sem esperar a próxima coleta (o texto oficial é a fonte; idiomasExigidos guardado é só cache).
 const fichaIdiomas = (f) => (f ? languageRequirements(f.requisitos || []) : []);
 import { matchDegree } from '../../public/js/data/degree.js';
+import { areaGroup } from '../../public/js/data/academic.js';
 
 // Site próprio do mestrado como veio da fonte pode ser "-", ou duas URLs coladas ("…/citpa  y  …/mara/").
 // Só passa adiante a primeira URL http(s) válida; o resto vira null (o botão some em vez de quebrar).
@@ -81,16 +82,28 @@ const PROFILE_AREAS = [
   [/biolog|f[ií]sic|matem|qu[ií]m|geolog|estat/, ['Ciencias'], /biolog|fisic|matemat|quimic|geolog|estadist/],
 ];
 
-/** Compatibilidade estimada pela área de formação declarada — não é avaliação de admissão. */
+// Grande área do perfil (public/js/data/academic.js → AREAS) → ramo de conhecimento do DUA.
+const AREA_RAMO = {
+  'Artes e Humanidades': 'Artes y Humanidades', 'Ciências': 'Ciencias', 'Ciências da Saúde': 'Ciencias de la Salud',
+  'Ciências Sociais e Jurídicas': 'Ciencias Sociales y Jurídicas', 'Engenharia e Arquitetura': 'Ingeniería y Arquitectura',
+};
+
+/**
+ * Compatibilidade estimada pelo curso (graduacao) e pela área declarada — não é avaliação de admissão.
+ * `formacao` NÃO serve aqui: guarda a situação da graduação ("Graduação concluída"), não o curso.
+ */
 export function compatibility(profile, program) {
-  const f = norm(profile?.formacao);
+  const f = norm([profile?.graduacao, profile?.area].filter(Boolean).join(' '));
   if (!f) return null;
+  let media = false;
   for (const [re, ramos, nameRe] of PROFILE_AREAS) {
     if (!re.test(f)) continue;
     if (nameRe.test(norm(program.nome))) return 'alta';
-    if (program.ramos?.some((r) => ramos.includes(r))) return 'media';
+    if (program.ramos?.some((r) => ramos.includes(r))) media = true;
   }
-  return 'baixa';
+  const ramo = AREA_RAMO[areaGroup(profile?.area)];
+  if (ramo && program.ramos?.includes(ramo)) media = true;
+  return media ? 'media' : 'baixa';
 }
 
 // ---------- Ficha do DUA: critérios, requisitos e idioma ----------

@@ -14,6 +14,35 @@ export const LANGUAGES = [
 ];
 
 const TRANSLATIONS = {
+  // Cadastro e mensagens de erro do servidor (2026-12-02): apareciam em português em es/en.
+  'Tenho 18 anos ou mais.': ['Tengo 18 años o más.', 'I am 18 or older.'],
+  'A Estuvia é só para maiores de 18 anos.': ['Estuvia es solo para mayores de 18 años.', 'Estuvia is only for people aged 18 or over.'],
+  'E-mail ou senha incorretos.': ['Correo o contraseña incorrectos.', 'Incorrect email or password.'],
+  'Senha incorreta.': ['Contraseña incorrecta.', 'Incorrect password.'],
+  'Senha atual incorreta.': ['Contraseña actual incorrecta.', 'Incorrect current password.'],
+  'Informe sua senha para confirmar.': ['Indica tu contraseña para confirmar.', 'Enter your password to confirm.'],
+  'Já existe uma conta com este e-mail. Tente entrar.': ['Ya existe una cuenta con este correo. Intenta entrar.', 'An account with this email already exists. Try signing in.'],
+  'Sessão expirada. Entre novamente.': ['Sesión caducada. Vuelve a entrar.', 'Session expired. Please sign in again.'],
+  'Sua sessão expirou. Entre de novo para continuar.': ['Tu sesión ha caducado. Vuelve a entrar para continuar.', 'Your session expired. Sign in again to continue.'],
+  'Faça login para continuar.': ['Inicia sesión para continuar.', 'Sign in to continue.'],
+  'É preciso aceitar os termos e a política de privacidade.': ['Debes aceptar los términos y la política de privacidad.', 'You must accept the terms and the privacy policy.'],
+  'Este link é inválido ou expirou. Peça um novo em "Esqueci minha senha".': ['Este enlace no es válido o ha caducado. Pide uno nuevo en «Olvidé mi contraseña».', 'This link is invalid or has expired. Request a new one under "Forgot my password".'],
+  'Não conseguimos enviar o e-mail agora. Tente novamente em alguns minutos.': ['No hemos podido enviar el correo ahora. Inténtalo de nuevo en unos minutos.', 'We could not send the email right now. Try again in a few minutes.'],
+  'Muitas tentativas ao mesmo tempo nesta conta. Aguarde alguns segundos.': ['Demasiados intentos a la vez en esta cuenta. Espera unos segundos.', 'Too many attempts on this account at once. Wait a few seconds.'],
+  'A senha precisa ter pelo menos 8 caracteres.': ['La contraseña debe tener al menos 8 caracteres.', 'The password must have at least 8 characters.'],
+  'Algo deu errado do nosso lado. Tente novamente.': ['Algo ha fallado por nuestra parte. Inténtalo de nuevo.', 'Something went wrong on our side. Please try again.'],
+  'Outra pessoa mexeu nisto ao mesmo tempo. Tente de novo.': ['Otra persona cambió esto al mismo tiempo. Inténtalo de nuevo.', 'Someone else changed this at the same time. Try again.'],
+  'Não foi possível concluir. Tente novamente.': ['No se ha podido completar. Inténtalo de nuevo.', 'Could not complete. Please try again.'],
+  'Preencha os campos obrigatórios.': ['Rellena los campos obligatorios.', 'Fill in the required fields.'],
+  'Valor em formato inválido.': ['Valor con formato no válido.', 'Value in an invalid format.'],
+  'E-mail inválido.': ['Correo no válido.', 'Invalid email.'],
+  'Data inválida.': ['Fecha no válida.', 'Invalid date.'],
+  'Opção inválida.': ['Opción no válida.', 'Invalid option.'],
+  'Há campos que não são aceitos aqui.': ['Hay campos que no se aceptan aquí.', 'Some fields are not accepted here.'],
+  'Dados inválidos.': ['Datos no válidos.', 'Invalid data.'],
+  'Conteúdo grande demais.': ['Contenido demasiado grande.', 'Content too large.'],
+  'A data de entrada não pode estar no futuro.': ['La fecha de entrada no puede ser futura.', 'The entry date cannot be in the future.'],
+  'Confira a data de entrada: ela está há mais de 5 anos.': ['Revisa la fecha de entrada: es de hace más de 5 años.', 'Check the entry date: it is more than 5 years ago.'],
   // Beta fechado e suporte (2026-11-25)
   'Código de convite': ['Código de invitación', 'Invite code'],
   'A Estuvia está em teste fechado. Use o código que você recebeu.': ['Estuvia está en pruebas cerradas. Usa el código que recibiste.', 'Estuvia is in a closed test. Use the code you received.'],
@@ -306,9 +335,9 @@ const TRANSLATIONS = {
     'The Mentor answers based on your journey and the platform sources, cites where each piece of information came from and never takes an action without your confirmation. For official decisions, always confirm at the indicated source.',
   ],
   'Meus documentos ficam seguros?': ['¿Mis documentos están seguros?', 'Are my documents safe?'],
-  'Os arquivos da Minha pasta ficam cifrados na sua conta e só você acessa. Guardar um documento na Estuvia não é validação oficial: universidade e consulado conferem os originais.': [
-    'Los archivos de Mi carpeta están cifrados en tu cuenta y solo tú accedes a ellos. Guardar un documento en Estuvia no es una validación oficial: la universidad y el consulado comprueban los originales.',
-    'The files in My folder are encrypted in your account and only you can access them. Storing a document in Estuvia is not official validation: the university and consulate check the originals.',
+  'Os arquivos da Minha pasta ficam cifrados no servidor e só abrem pela sua conta, com links que expiram. Guardar um documento na Estuvia não é validação oficial: universidade e consulado conferem os originais.': [
+    'Los archivos de Mi carpeta están cifrados en el servidor y solo se abren desde tu cuenta, con enlaces que caducan. Guardar un documento en Estuvia no es una validación oficial: la universidad y el consulado comprueban los originales.',
+    'The files in My folder are encrypted on the server and open only through your account, with links that expire. Storing a document in Estuvia is not official validation: the university and consulate check the originals.',
   ],
 
   'Vídeo': ['Vídeo', 'Video'],
@@ -502,7 +531,7 @@ const TRANSLATIONS = {
     'Guarda pasaporte, carta de aceptación, seguro y billete en un solo lugar y sabe exactamente qué falta para cada etapa.',
     'Store passport, acceptance letter, insurance and ticket in one place and know exactly what is missing for each stage.',
   ],
-  'Arquivos cifrados: só você acessa': ['Archivos cifrados: solo tú accedes', 'Encrypted files: only you can access'],
+  'Arquivos cifrados no servidor, abertos só pela sua conta': ['Archivos cifrados en el servidor, que solo se abren desde tu cuenta', 'Files encrypted on the server, opened only through your account'],
   'Carteira por etapa com status e validade': ['Cartera por etapa con estado y validez', 'Wallet by stage with status and validity'],
   'Foto do documento direto do celular': ['Foto del documento directamente desde el móvil', 'Document photo straight from your phone'],
   'Baixe tudo antes de embarcar': ['Descarga todo antes de embarcar', 'Download everything before boarding'],

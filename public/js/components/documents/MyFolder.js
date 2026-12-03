@@ -47,7 +47,7 @@ export function MyFolder({ onChange } = {}) {
     const el = h('form', { class: 'mf-form' },
       h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mf-type' }, 'Que documento é?'), select),
       labelField,
-      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mf-file' }, 'Arquivo (PDF ou foto, até 10 MB)'), file),
+      h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'mf-file' }, 'Arquivo (PDF ou foto, até 4 MB)'), file),
       h('div', { class: 'row wrap' }, send, h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { adding = false; draw(); } }, 'Cancelar')));
     el.addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -8,7 +8,8 @@ import { api } from '../../api.js';
 import { fmtDate, fmtSize } from './shared.js';
 
 export const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp';
-const MAX = 10 * 1024 * 1024;
+// A Vercel aceita até 4,5 MB por requisição (e por resposta, no download): 4 MB deixa folga.
+const MAX = 4 * 1024 * 1024;
 const TYPES = /^(application\/pdf|image\/(png|jpeg|webp))$/;
 export const CONSENT_VERSION = '2026-11-13';
 
@@ -45,7 +46,7 @@ export function ensureConsent() {
 }
 
 export async function uploadFile(docId, file, { serie, missao, rotulo, papel, nome } = {}) {
-  if (file.size > MAX) throw new Error('Arquivo maior que 10 MB.');
+  if (file.size > MAX) throw new Error('Arquivo maior que 4 MB. Reduza a resolução da foto ou comprima o PDF.');
   if (file.type && !TYPES.test(file.type)) throw new Error('Use PDF, PNG, JPG ou WEBP.');
   const qs = new URLSearchParams({ ...(serie ? { serie } : {}), ...(missao ? { missao } : {}), ...(rotulo ? { rotulo } : {}), ...(papel ? { papel } : {}) }).toString();
   const send = () => fetch(`/api/documents/${docId}/files${qs ? `?${qs}` : ''}`, {
@@ -80,7 +81,7 @@ export function DocumentUpload(doc, { onChange, onDelete, missao }) {
   // Prévia antes de salvar: miniatura, nome sugerido (editável) e papel do arquivo.
   function preview(file) {
     if (!file) return;
-    if (file.size > MAX) return toast('Arquivo maior que 10 MB.', 'err');
+    if (file.size > MAX) return toast('Arquivo maior que 4 MB. Reduza a resolução da foto ou comprima o PDF.', 'err');
     if (file.type && !TYPES.test(file.type)) return toast('Use PDF, PNG, JPG ou WEBP.', 'err');
     const ext = (file.name.match(/\.([a-z0-9]{2,4})$/i)?.[1] || (file.type === 'application/pdf' ? 'pdf' : 'jpg')).toLowerCase();
     const role = h('select', { 'aria-label': 'Que arquivo é este?' }, papeis.map((p) => h('option', { value: p.id, selected: p.id === defaultRole() }, p.label)));
@@ -121,8 +122,11 @@ export function DocumentUpload(doc, { onChange, onDelete, missao }) {
   const drop = h('label', { class: 'du-drop', for: input.id },
     icon('file', { size: 22 }),
     h('strong', {}, doc.arquivos.length ? 'Adicionar arquivo' : 'Enviar arquivo'),
-    h('span', {}, 'PDF ou foto, até 10 MB'),
+    h('span', {}, 'PDF ou foto, até 4 MB'),
     doc.partes ? h('small', {}, 'Frente e verso ficam juntos aqui.') : null);
+  // Envio normal (clique ou arrastar) nunca é substituição, mesmo depois de uma substituição que falhou.
+  drop.addEventListener('click', () => { replaceSerie = null; });
+  drop.addEventListener('drop', () => { replaceSerie = null; });
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
   drop.addEventListener('drop', (e) => preview(e.dataTransfer?.files?.[0]));
@@ -149,7 +153,7 @@ export function DocumentUpload(doc, { onChange, onDelete, missao }) {
         role),
       h('div', { class: 'du-actions' },
         h('a', { class: 'icon-btn sm', href: dl, title: 'Baixar', 'aria-label': `Baixar ${f.nome}` }, icon('arrow', { size: 13 })),
-        old ? null : h('button', { type: 'button', class: 'icon-btn sm', title: 'Substituir (nova versão)', 'aria-label': `Substituir ${f.nome}`, onClick: () => { replaceSerie = f.id; input.click(); } }, icon('refresh', { size: 13 })),
+        old ? null : h('button', { type: 'button', class: 'icon-btn sm', title: 'Substituir (nova versão)', 'aria-label': `Substituir ${f.nome}`, onClick: () => { replaceSerie = f.serie || f.id; input.click(); } }, icon('refresh', { size: 13 })),
         h('button', { type: 'button', class: 'icon-btn sm', title: 'Excluir', 'aria-label': `Excluir ${f.nome}`, onClick: () => { confirmBox.hidden = false; } }, icon('trash', { size: 13 }))),
       confirmBox);
   };

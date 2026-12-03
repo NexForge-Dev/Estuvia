@@ -121,12 +121,32 @@ export function loginView() {
     if (ok.includes(false)) return form.querySelector('[aria-invalid="true"]')?.focus();
     await busy(btn, async () => {
       try {
-        signedIn(await api.post('/auth/login', { email: email.input.value.trim(), senha: senha.input.value }));
-        toast(`Oi de novo, ${state.me.user.profile.apelido}.`, 'ok');
+        const r = await api.post('/auth/login', { email: email.input.value.trim(), senha: senha.input.value });
+        if (r.mfa) return mfaStep(r.desafio);
+        signedIn(r);
+        toast(`Oi de novo, ${state.me.user.profile.apelido || state.me.user.profile.nome || ''}.`.replace(/, \.$/, '.'), 'ok');
         go(state.me.user.profile.onboardingConcluido ? '/' : '/jornadas/nova');
       } catch (ex) { showError(err, ex.message); }
     });
   });
+  // Segundo passo (conta com verificação em duas etapas): troca o formulário pelo campo do código.
+  function mfaStep(desafio) {
+    const codigo = input('Código do aplicativo autenticador', { name: 'codigo', autocomplete: 'one-time-code', inputmode: 'numeric', required: true });
+    const ok = submitButton('Confirmar');
+    const f2 = h('form', { class: 'auth-form', novalidate: true }, h('p', { class: 'muted' }, 'Digite o código de 6 dígitos que o aplicativo autenticador mostra agora.'), codigo, err, ok);
+    f2.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      await busy(ok, async () => {
+        try {
+          signedIn(await api.post('/auth/login/mfa', { desafio, codigo: codigo.input.value.trim() }));
+          go('/');
+        } catch (ex) { showError(err, ex.message); }
+      });
+    });
+    form.replaceWith(f2);
+    codigo.input.focus();
+  }
   queueMicrotask(() => email.input.focus());
   return shell({
     tabs: tabs('login'),

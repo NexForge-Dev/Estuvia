@@ -31,7 +31,9 @@
   <!-- injetado por js/motion.js: pedido já com o HTML, sem esperar o módulo -->
   <link rel="preload" href="/css/motion.css" as="style">
   <!-- dados da abertura pedidos já, sem esperar os módulos (ver js/preboot.js) -->
-  <script async src="/js/preboot.js"></script>
+  <!-- defer (não async): roda sempre antes do app.js (scripts adiados e módulos seguem a ordem do documento).
+       Com async ele às vezes rodava depois e os 3 pedidos da abertura saíam duas vezes. -->
+  <script defer src="/js/preboot.js"></script>
   <script type="module" src="/js/app.js"></script>
   <!-- modulepreload:begin (gerado por scripts/modulepreload.mjs) -->
   <link rel="modulepreload" href="/js/api.js">

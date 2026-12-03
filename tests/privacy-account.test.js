@@ -102,8 +102,8 @@ test('exportação completa, sem credenciais nem dados de terceiros; exclusão a
   assert.equal(filesIn(process.env.MEDIA_DIR).length, 1);
 
   // Exclusão exige a senha.
-  assert.equal((await eva.req('DELETE', '/me', { senha: 'errada123' })).status, 401);
-  assert.equal((await eva.req('DELETE', '/me', {})).status, 401);
+  assert.equal((await eva.req('DELETE', '/me', { senha: 'errada123' })).status, 403);
+  assert.equal((await eva.req('DELETE', '/me', {})).status, 400);
   assert.equal((await eva.req('DELETE', '/me', { senha: 'segura123' })).status, 200);
   await new Promise((r) => setTimeout(r, 50)); // remoção das imagens não é aguardada pela rota
 

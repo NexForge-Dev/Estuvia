@@ -116,7 +116,7 @@ Exemplos:
 
 ## Arquivos
 
-- **Formatos:** PDF, JPG/JPEG, PNG e WEBP, até 10 MB. O tipo é conferido pelos bytes.
+- **Formatos:** PDF, JPG/JPEG, PNG e WEBP, até 4 MB (limite de 4,5 MB por requisição da Vercel). O tipo é conferido pelos bytes.
   - PDFs com conteúdo ativo (`/JavaScript`, `/OpenAction`, `/Launch`, arquivos embutidos, XFA) são recusados.
 - **Limites:** 80 arquivos e 200 MB por estudante.
 - **Papel do arquivo:**

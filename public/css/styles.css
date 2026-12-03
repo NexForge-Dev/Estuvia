@@ -16,7 +16,7 @@
   --border-2: #2f3c50;
   --text: #e9eef5;
   --muted: #93a1b5;
-  --faint: #66748a;
+  --faint: #8491a6; /* 4,5:1 sobre --surface-3 (WCAG AA) */
   --accent: #2dd4bf;
   --accent-2: #14b8a6;
   --accent-ink: #032321;
@@ -45,17 +45,17 @@
 
 :root[data-theme="light"] {
   --bg: #f4f6f9; --bg-2: #eef1f5; --surface: #ffffff; --surface-2: #f3f5f8; --surface-3: #e9edf2;
-  --border: #dde3ea; --border-2: #cfd7e1; --text: #111827; --muted: #5b6676; --faint: #8a95a5;
+  --border: #dde3ea; --border-2: #cfd7e1; --text: #111827; --muted: #5b6676; --faint: #667080;
   --accent-ink: #ffffff; --accent-soft: rgb(20 184 166 / 12%);
   --ok: #059669; --info: #2563eb; --warn: #b45309; --danger: #dc2626; --pending: #7c3aed; --wait: #0284c7;
   --shadow: 0 10px 30px rgb(15 23 42 / 10%); --shadow-sm: 0 2px 8px rgb(15 23 42 / 8%);
   color-scheme: light;
 }
-:root[data-theme="light"][data-accent="turquesa"], :root[data-theme="light"]:not([data-accent]) { --accent: #0d9488; --accent-2: #0f766e; }
+:root[data-theme="light"][data-accent="turquesa"], :root[data-theme="light"]:not([data-accent]) { --accent: #0f766e; --accent-2: #115e59; } /* texto branco no botão: 5,5:1 (WCAG AA) */
 :root[data-theme="light"][data-accent="azul"] { --accent: #2563eb; --accent-2: #1d4ed8; }
-:root[data-theme="light"][data-accent="verde"] { --accent: #16a34a; --accent-2: #15803d; }
+:root[data-theme="light"][data-accent="verde"] { --accent: #15803d; --accent-2: #166534; }
 :root[data-theme="light"][data-accent="roxo"] { --accent: #7c3aed; --accent-2: #6d28d9; }
-:root[data-theme="light"][data-accent="laranja"] { --accent: #ea580c; --accent-2: #c2410c; }
+:root[data-theme="light"][data-accent="laranja"] { --accent: #c2410c; --accent-2: #9a3412; }
 :root[data-theme="light"][data-accent="rosa"] { --accent: #db2777; --accent-2: #be185d; }
 
 /* ---------- Base ---------- */

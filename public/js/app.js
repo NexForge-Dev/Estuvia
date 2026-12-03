@@ -221,7 +221,7 @@ const routes = [
   { path: /^\/oportunidades$/, view: lazy('./views/radar.js', 'radarView'), auth: true },
   { path: /^\/oportunidades\/([\w-]+)$/, view: lazy('./views/radar.js', 'radarDetailView'), auth: true },
   { path: /^\/radar\/admin$/, view: lazy('./views/radar-admin.js', 'radarAdminView'), auth: true },
-  { path: /^\/admin(?:\/(inscricoes|uso|ia|eventos|status|logs))?$/, view: lazy('./views/admin.js', 'adminView'), auth: true },
+  { path: /^\/admin(?:\/(inscricoes|uso|ia|eventos|status|logs|seguranca))?$/, view: lazy('./views/admin.js', 'adminView'), auth: true },
   { path: /^\/admin\/aluno\/([\w-]+)$/, view: lazy('./views/admin.js', 'adminStudentView'), auth: true },
   { path: /^\/conquistas$/, view: lazy('./achievements.js', 'achievementsView'), auth: true },
   { path: /^\/comunidade(?:\/(post|grupos|grupo|radar|salvos|oportunidades|moderacao|missao)(?:\/([\w.-]+))?)?$/, view: lazy('./views/community.js', 'communityView'), auth: true },
@@ -374,6 +374,7 @@ const NAV_ADMIN = [
   { href: '/admin/eventos', label: 'Eventos', icon: 'clock' },
   { href: '/admin/status', label: 'Status', icon: 'pulse' },
   { href: '/admin/logs', label: 'Logs', icon: 'terminal' },
+  { href: '/admin/seguranca', label: 'Segurança', icon: 'lock' },
   { href: '/radar/admin', label: 'Radar', icon: 'globe' },
   { href: '/comunidade/moderacao', label: 'Moderação', icon: 'scale' },
 ];
@@ -435,8 +436,16 @@ function closeSidebar() {
   document.getElementById('menu-btn').setAttribute('aria-expanded', 'false');
 }
 
-export async function logout() {
-  await api.post('/auth/logout').catch(() => {});
+// Sessão expirada com a aba aberta (api.js): limpa o estado local e leva ao login, em vez de deixar
+// telas com dados antigos e gravações que falham caladas.
+window.addEventListener('estuvia:sessao-expirada', () => {
+  if (!state.me) return;
+  clearSession();
+  toast('Sua sessão expirou. Entre de novo para continuar.', 'info');
+  go('/entrar');
+});
+
+function clearSession() {
   lastView = null;
   state.me = null;
   state.content.privado = false;
@@ -445,7 +454,12 @@ export async function logout() {
   resetChat();
   resetMentor();
   applyPersonalization();
-  toast('Até logo! Sua jornada fica salva.');
+}
+
+export async function logout({ silent = false } = {}) {
+  await api.post('/auth/logout').catch(() => {});
+  clearSession();
+  if (!silent) toast('Até logo! Sua jornada fica salva.');
   go('/');
 }
 

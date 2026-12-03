@@ -85,7 +85,7 @@ export async function homeView() {
     h('nav', { class: 'hm-links', 'aria-label': 'Atalhos' },
       link('#/agenda', 'calendar', 'Agenda', nextEvent ? `${evDate(nextEvent)} · ${nextEvent.titulo}` : 'Nada planejado'),
       link('#/documentos', 'folder', 'Documentos', docsLine(docs)),
-      link('#/financiamento', 'euro', 'Dinheiro', fin ? `Custo ≈ ${eur(fin.plano.orcamento)}` : null),
+      link('#/financiamento', 'euro', 'Dinheiro', fin ? (fin.plano.faltamInformar?.includes('moradia') ? `Custo: mais de ${eur(fin.plano.orcamento)} (sem aluguel)` : `Custo ≈ ${eur(fin.plano.orcamento)}`) : null),
       ...journeys.slice(1).map((x) => link(`#/j/${x.id}`, 'map', `Outra jornada: ${x.destino.universidade?.sigla || ''}`, x.destino.programa?.nome || null))),
   );
 }

@@ -451,7 +451,7 @@ function spotlights() {
       spot('Agenda', 'Sua semana organizada sozinha', 'Diga quando você tem tempo livre e a Agenda distribui as missões liberadas, sempre respeitando os prazos oficiais.',
         ['Clique e arraste para criar, mover ou mudar a duração', 'Sugere horários para as missões, e você aprova', 'Replanejar o que ficou para trás', 'Horário da Espanha lado a lado'], agendaVisual),
       spot('Documentos', 'Tudo pronto para a imigração', 'Guarde passaporte, carta de aceitação, seguro e passagem num só lugar e saiba exatamente o que falta para cada etapa.',
-        ['Arquivos cifrados: só você acessa', 'Carteira por etapa com status e validade', 'Foto do documento direto do celular', 'Baixe tudo antes de embarcar'], docsVisual, true)));
+        ['Arquivos cifrados no servidor, abertos só pela sua conta', 'Carteira por etapa com status e validade', 'Foto do documento direto do celular', 'Baixe tudo antes de embarcar'], docsVisual, true)));
 }
 
 function featureGrid() {

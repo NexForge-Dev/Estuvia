@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
+import { mfaRequired } from './mfa.js';
 import { config, supportHint } from './config.js';
 import { users } from './store.js';
 
@@ -109,6 +110,7 @@ export function requireAuth(req, res, next) {
     const user = users.findById(payload.sub);
     // tokenVersion permite invalidar todas as sessões (logout geral / troca de senha).
     if (!user || user.tokenVersion !== payload.v) throw new Error('sessão inválida');
+    if (payload.mfa) throw new Error('desafio de MFA não é sessão'); // defesa extra (o desafio usa outra chave)
     if (payload.sid && user.sessoesEncerradas?.some((s) => s.sid === payload.sid)) throw new Error('sessão encerrada');
     if (user.blocked) {
       clearSession(res);
@@ -155,6 +157,10 @@ export const isAdmin = (user) => user?.role === 'admin';
 
 export function requireAdmin(req, res, next) {
   if (!isAdmin(req.user)) return res.status(403).json({ error: 'Área restrita ao administrador.' });
+  // Produção: o painel (dados de todos os alunos) só abre com o segundo fator ativo; as rotas que o ativam ficam livres.
+  if (mfaRequired(req.user) && !/^\/api\/admin\/mfa(\/|$)/.test(req.originalUrl.split('?')[0])) {
+    return res.status(403).json({ error: 'Ative a verificação em duas etapas para usar o painel.', codigo: 'mfa-obrigatorio' });
+  }
   next();
 }
 
