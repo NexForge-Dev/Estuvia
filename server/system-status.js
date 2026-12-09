@@ -11,6 +11,7 @@ import { fxEnabled, cachedRate, refreshRate } from './fx.js';
 import { schedulerRunning, lastScheduledRun } from './radar/scheduler.js';
 import { overview as radarOverview } from './radar/admin.js';
 import { importHealth, importHealthText } from './radar/import-health.js';
+import { catalogCoverage, CATALOG_IMPORT_MAX_HOURS } from './radar/service.js';
 import { requestStats, uptimeMs, startedAtIso } from './ops.js';
 import { emailEnabled } from './email.js';
 
@@ -77,6 +78,18 @@ export async function systemStatus({ check = false } = {}) {
     add({ id: 'coletor-dua', nome: 'Coletor do DUA (importação)', grupo: 'Plataforma', estado: coletor.atrasado ? 'erro' : 'ok', detalhe: importHealthText(coletor) });
   }
 
+  // Catálogo: sem a importação do DUA (feita num PC, não na nuvem), um ambiente novo só tem a UGR.
+  const cob = catalogCoverage();
+  add({
+    id: 'catalogo', nome: 'Catálogo de mestrados (DUA)', grupo: 'Plataforma',
+    estado: !cob.completo ? 'erro' : !cob.importacaoRecente ? 'aviso' : 'ok',
+    detalhe: [
+      `${cob.comProgramas} de ${cob.universidades} universidades com mestrados${cob.semProgramas.length ? ` (faltam: ${cob.semProgramas.join(', ')})` : ''}.`,
+      cob.catalogoDuaVerificadoEm ? `Última importação do catálogo do DUA há ${cob.horasDesdeCatalogoDua} h${cob.importacaoRecente ? '' : ` (mais de ${CATALOG_IMPORT_MAX_HOURS} h)`}.` : 'O catálogo do DUA nunca foi importado neste ambiente.',
+      cob.completo && cob.importacaoRecente ? '' : 'Rode npm run radar:import num computador comum (a Junta bloqueia a nuvem) e depois npm run radar:verify.',
+    ].filter(Boolean).join(' '),
+  });
+
   // IA
   const mentorBase = ia.mentor.ativo ? { estado: 'ok', detalhe: `${ia.mentor.nome} configurado. Use "Verificar agora" para testar a chave.` }
     : ia.mentor.problemaConfig ? { estado: 'erro', detalhe: ia.mentor.problemaConfig } : { estado: 'desligado', detalhe: 'Modo Guiado (MENTOR_PROVIDER=none): funciona sem IA e sem custo.' };
@@ -129,7 +142,11 @@ export async function systemStatus({ check = false } = {}) {
     estado: config.adminEmail && (config.adminPassword || '').length >= (config.isProd ? 12 : 8) ? 'ok' : 'aviso', detalhe: config.adminEmail ? `ADMIN_EMAIL = ${config.adminEmail}` : 'ADMIN_EMAIL não definido.' });
 
   const geral = servicos.some((s) => s.estado === 'erro') ? 'erro' : servicos.some((s) => s.estado === 'aviso') ? 'aviso' : 'ok';
-  return { geral, verificadoEm: new Date().toISOString(), testeCompleto: check, iniciadoEm: startedAtIso(), servicos };
+  // O que puxa o estado geral para "aviso"/"erro", nomeado (nada fica escondido no total).
+  const pendencias = servicos.filter((s) => s.estado === 'erro' || s.estado === 'aviso').map(({ id, nome, estado, detalhe }) => ({ id, nome, estado, detalhe }));
+  // testeCompleto = false só quer dizer que as conexões não foram testadas nesta leitura (botão "Verificar agora",
+  // GET /api/admin/status?check=1); não é uma falha do teste.
+  return { geral, verificadoEm: new Date().toISOString(), testeCompleto: check, iniciadoEm: startedAtIso(), pendencias, servicos };
 }
 
 export { requestStats };

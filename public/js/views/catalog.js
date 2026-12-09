@@ -127,7 +127,10 @@ export async function catalogView() {
         h('p', { class: 'eyebrow' }, 'Rodada 1 · Missões 1.2 e 1.3'),
         h('h1', {}, icon('cap', { size: 26 }), ' Mestrados'),
         h('p', { class: 'muted' }, `${programas.length} mestrados oficiais em ${comUni} ${comUni === 1 ? 'universidade pública' : 'universidades públicas'} da Andaluzia${fonte ? ', do catálogo do Distrito Único Andaluz (DUA)' : ', pelos catálogos oficiais das universidades (a coleta do DUA ainda não rodou)'}. Critérios de seleção, idioma e graduações aceitas vêm da ficha oficial de cada mestrado, quando já coletada.`),
-        fonte ? h('p', { class: 'muted small' }, icon('shield', { size: 12 }), ` Catálogo verificado em ${fmtDate(fonte)}. Confirme sempre na ficha oficial antes de se candidatar.`) : null)),
+        fonte ? h('p', { class: 'muted small' }, icon('shield', { size: 12 }), ` Catálogo verificado em ${fmtDate(fonte)}. Confirme sempre na ficha oficial antes de se candidatar.`) : null,
+        // Sem a importação do DUA, a lista não é a oferta completa: o aviso nunca some enquanto faltar universidade.
+        cat.cobertura?.aviso ? h('p', { class: 'notice warn', role: 'status', 'data-catalog-coverage': cat.cobertura.completo ? 'desatualizado' : 'incompleto' }, cat.cobertura.aviso,
+          cat.cobertura.catalogoOficialUrl ? [' ', h('a', { href: cat.cobertura.catalogoOficialUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o catálogo oficial do DUA')] : null) : null)),
       // O mestrado da jornada fica no topo: é o que o estudante mais consulta.
       meus.length ? h('section', { class: 'panel', id: 'meu-mestrado' },
         h('h2', { class: 'panel-title' }, icon('flag', { size: 18 }), 'Seu mestrado'),

@@ -305,7 +305,8 @@ function statusPage(root) {
         h('div', {},
           h('strong', {}, GERAL[s.geral]),
           h('small', {}, `${conta('ok')} operacional(is) · ${conta('aviso')} com atenção · ${conta('erro')} com falha · ${conta('desligado')} desligado(s)`),
-          h('small', {}, `Verificado em ${fmtDT(s.verificadoEm)} · ${s.testeCompleto ? 'teste completo (conexões e chaves testadas)' : 'só configuração — clique em "Verificar agora" para testar as conexões'}`)),
+          h('small', {}, `Verificado em ${fmtDT(s.verificadoEm)} · ${s.testeCompleto ? 'teste completo (conexões e chaves testadas)' : 'só configuração — clique em "Verificar agora" para testar as conexões'}`),
+          s.pendencias?.length ? h('small', { 'data-pendencias': '' }, `Pede atenção: ${s.pendencias.map((p) => p.nome).join(' · ')}`) : null),
         btn),
       ...grupos.map((g) => h('section', { class: 'adm-group' }, h('h2', { class: 'adm-group-title' }, g),
         h('div', { class: 'adm-svc-grid' }, s.servicos.filter((x) => x.grupo === g).map((x) => {

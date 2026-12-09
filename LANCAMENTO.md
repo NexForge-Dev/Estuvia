@@ -55,11 +55,19 @@ ESTUVIA_URL=https://estuvia-pi.vercel.app ESTUVIA_ADMIN_EMAIL=... ESTUVIA_ADMIN_
 
 O script coleta com o mesmo pipeline do servidor, numa base temporária, respeitando `robots.txt` e 4 s entre requisições (cerca de 30 min, quase tudo nas ~400 fichas). Depois envia só as páginas públicas para `POST /api/radar/admin/import`, onde elas passam pelo pipeline normal: revisões, histórico e validação são os mesmos de uma coleta direta, e a data registrada é a da coleta. Opções: `--fontes dua-catalogo,dua-fichas`, `--universidades unia,uhu` (só essas universidades), `--salvar arquivo.json` (só coleta) e `--arquivo arquivo.json` (envia uma coleta salva).
 
+**Ambiente novo: o catálogo só fica completo depois da importação.** `data/radar.json` não vai para o git. Sem a importação, um ambiente novo tem só os mestrados da UGR (catálogo próprio dela, ~138) e nenhum das outras 9 universidades. Isso agora aparece de forma visível: a tela Mestrados mostra "Catálogo incompleto" com as siglas das universidades que faltam, e `#/admin/status` mostra **Catálogo de mestrados (DUA)** em erro. Depois da importação, confira com uma conta de teste comum (não precisa ser admin; só leitura):
+
+```bash
+ESTUVIA_URL=https://<ambiente> ESTUVIA_EMAIL=<conta de teste> ESTUVIA_PASSWORD=<senha> npm run radar:verify
+```
+
+O script conta os mestrados por universidade e sai com erro se alguma das 10 estiver vazia ou se o catálogo do DUA foi importado há mais de 24 h. Referência (importação de 30/11/2026): Almería 73, Cádiz 81, Córdoba 121, Granada 138 (156 com o catálogo próprio da UGR), Huelva 56, Jaén 87, Málaga 102, Pablo de Olavide 53, Sevilla 166, Internacional de Andalucía 46: 923 no DUA, 941 com os 18 da UGR. Números diferentes não são erro (a oferta muda); zero é.
+
 **Coleta automática (Agendador de Tarefas do Windows).** A tarefa *Estuvia Radar (DUA)* roda `%LOCALAPPDATA%\Estuvia\radar-coletor.cmd` de hora em hora, com `--agendado --estado %LOCALAPPDATA%\Estuvia\radar-coletor`. Nesse modo, a base local é mantida entre as execuções e cada vez só as fontes **vencidas** são coletadas, no lote e na frequência definidos em `server/radar/registry.js` (cerca de 16 consultas ao DUA por hora; todas as fichas se renovam em menos de 2 dias). Só roda com o PC ligado e com sua sessão aberta, e uma execução perdida roda quando o PC volta. As credenciais ficam em `%LOCALAPPDATA%\Estuvia\radar-coletor.env` e devem ser de uma conta com o papel **Equipe do Radar**, não a do admin. O log fica em `%LOCALAPPDATA%\Estuvia\radar-coletor.log`.
 
 ## 5. Antes de abrir ao público (não técnico)
 
-- [ ] Preencher os `[PREENCHER: ...]` de `public/js/views/legal.js` (razão social, CNPJ, endereço, DPO, operadores, transferência internacional, retenção, idade, preço, foro), revisar com advogado e **tirar o aviso "Rascunho"**. Ao mudar o texto, atualize `UPDATED` ali e `LEGAL_VERSION` em `server/content/legal.js`.
+- [ ] Preencher os `[PREENCHER: ...]` de `public/js/views/legal.js` (razão social, CNPJ, endereço, DPO, operadores, transferência internacional, retenção, idade, preço, foro), revisar com advogado e **tirar o aviso "Rascunho"**. Ao mudar o texto, atualize `UPDATED` ali e `LEGAL_VERSION` em `server/content/legal.js`, e só então mude `LEGAL_DRAFT` para `false` no mesmo arquivo. Enquanto `LEGAL_DRAFT` for `true`, o aviso de texto provisório aparece em todas as telas do app e o servidor recusa qualquer arquivo de documento (403 `envio-desligado`); o teste `tests/piloto-2026-12-09.test.js` falha se `LEGAL_DRAFT` for `false` com algum `[PREENCHER` no texto.
 - [ ] Decidir com o advogado as questões de `docs/25-production-readiness.md` (retenção de logs, anotações internas na exportação, denúncias de usuários excluídos, dados sensíveis na carteira).
 - [ ] Reconfirmar o IPREM do ano nas fontes oficiais.
 - [ ] Plano do Supabase: o gratuito pausa por inatividade e não tem backup diário; para público, considere o Pro.

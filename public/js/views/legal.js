@@ -9,7 +9,8 @@ function legalPage(title, intro, sections) {
     h('p', { class: 'muted' }, h('a', { href: '#/' }, '← Voltar para o início')),
     h('h1', {}, title),
     h('p', { class: 'muted' }, `Última atualização: ${UPDATED}`),
-    h('p', { class: 'notice warn', role: 'note' }, 'Rascunho: este texto ainda precisa de revisão jurídica e dos dados marcados como [PREENCHER].'),
+    // Nunca remova este aviso enquanto LEGAL_DRAFT for true (server/content/legal.js): o texto é provisório.
+    h('p', { class: 'notice warn', role: 'note', 'data-legal-draft': '' }, h('strong', {}, 'Rascunho. '), 'Texto provisório: os Termos de Uso e a Política de Privacidade ainda estão em revisão jurídica. Este é um piloto fechado e gratuito; o envio de arquivos fica desligado até o texto final.', ' Os campos marcados como [PREENCHER] ainda serão completados.'),
     h('p', {}, intro),
     ...sections.map(([heading, ...paras]) => h('section', { class: 'stack' },
       h('h2', {}, heading),

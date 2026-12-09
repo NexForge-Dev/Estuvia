@@ -17,6 +17,7 @@ import { todayFor } from '../agenda-engine.js';
 import { DOCUMENTS, DOC_STATUS, PROCEDURES, DOC_STAGES, DOC_STATES, FILE_ROLES, CONDITIONS, DOC_CATEGORIES } from '../content/documents.js';
 import { dashboard, documentDetail, docsForMission, docsForRound, missionSyncChanges, applyMissionSync, publicFile, docById, listDocuments } from '../document-engine.js';
 import { putDocument, getDocument, deleteDocument, purgeDocuments } from '../storage.js';
+import { documentUploadsEnabled, UPLOADS_OFF_MESSAGE } from '../content/legal.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -435,7 +436,11 @@ export async function removeFile(userId, meta, { del = deleteDocument } = {}) {
   }
 }
 
-router.post('/:docId/files', documentUploadLimiter, express.raw({ type: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/octet-stream'], limit: MAX_BYTES }), async (req, res) => {
+// Piloto (D3): com os Termos/Política em rascunho, nenhum arquivo é recebido. A recusa vem antes de ler o corpo.
+// Baixar e excluir arquivos que já existam continua possível (GET/DELETE /files).
+const uploadsGate = (req, res, next) => (documentUploadsEnabled() ? next() : res.status(403).json({ error: UPLOADS_OFF_MESSAGE, codigo: 'envio-desligado' }));
+
+router.post('/:docId/files', uploadsGate, documentUploadLimiter, express.raw({ type: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/octet-stream'], limit: MAX_BYTES }), async (req, res) => {
   const personal = req.params.docId === PERSONAL.id;
   /** @type {any} */
   const doc = personal ? PERSONAL : knownDoc(req, res);

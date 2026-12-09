@@ -24,6 +24,15 @@ const FEATURES = [
   ['trophy', 'Conquistas', 'Marcos e conquistas que mostram o quanto você já avançou, para manter o ritmo até o fim.'],
 ];
 
+// Piloto (D3): com o envio de arquivos desligado (texto legal provisório), a landing não promete guardar arquivos.
+const docsOff = () => state.app?.envioDocumentos === false;
+const PILOT_DOCS = {
+  feature: 'Carteira por etapa com status, validade e o que falta para cada envio. No piloto, os arquivos ficam com você.',
+  faq: 'No piloto, a Estuvia não recebe arquivos: passaporte, atestados e antecedentes ficam com você, e na plataforma você marca só o andamento de cada documento. Marcar um documento como pronto não é validação oficial: universidade e consulado conferem os originais.',
+};
+const featureItems = () => (docsOff() ? FEATURES.map((f) => (f[1] === 'Documentos' ? [f[0], f[1], PILOT_DOCS.feature] : f)) : FEATURES);
+const faqItems = () => (docsOff() ? FAQ.map(([q, a]) => (q === 'Meus documentos ficam seguros?' ? [q, PILOT_DOCS.faq] : [q, a])) : FAQ);
+
 const FAQ = [
   ['A Estuvia faz a candidatura por mim?', 'Não. A Estuvia orienta e organiza: mostra o que fazer, quando e com quais documentos. A candidatura no DUA, a matrícula, o visto e os demais pedidos oficiais são feitos por você nos sistemas competentes, com o link oficial ao lado.'],
   ['Para quem é a plataforma?', 'Para brasileiros que querem cursar um Máster Universitario oficial na Espanha. A primeira jornada completa é a da Andaluzia (Distrito Único Andaluz), começando pela Universidad de Granada.'],
@@ -104,7 +113,7 @@ function hero(primary, logged) {
             : h('a', { href: '#diagnostico', class: 'btn btn-ghost btn-lg', onClick: scrollTo('diagnostico') }, icon('target', { size: 16 }), 'Descobrir onde estou')),
         h('a', { href: '#video', class: 'lp-watch', onClick: (e) => { scrollTo('video')(e); playVideo(); } }, h('span', { class: 'lp-watch-icon' }, icon('play', { size: 14 })), 'Assistir ao vídeo', h('small', {}, '1 min 30')),
         h('ul', { class: 'lp-checks' },
-          check('Fontes oficiais citadas'), check('Você confirma cada passo'), check('Documentos cifrados'))),
+          check('Fontes oficiais citadas'), check('Você confirma cada passo'), check(docsOff() ? 'Checklist de documentos' : 'Documentos cifrados'))),
       playableMock(logged)));
 }
 
@@ -344,7 +353,7 @@ function beforeAfter() {
     'Uma jornada com rodadas e missões, sempre com o próximo passo à vista',
     'Prazos oficiais com fonte, direto na sua Agenda',
     'Planejamento financeiro desde a Rodada 1, com caminhos se faltar',
-    'Minha pasta: todos os documentos cifrados, organizados por etapa',
+    docsOff() ? 'Documentos organizados por etapa, com status e validade' : 'Minha pasta: todos os documentos cifrados, organizados por etapa',
     'Regras com selo de verificação e um Mentor que cita as fontes',
   ];
   let on = false;
@@ -450,8 +459,11 @@ function spotlights() {
       sectionHead('Por dentro', 'As partes se falam', 'Concluiu uma missão? A agenda, o orçamento e a lista de documentos já se ajustam.'),
       spot('Agenda', 'Sua semana organizada sozinha', 'Diga quando você tem tempo livre e a Agenda distribui as missões liberadas, sempre respeitando os prazos oficiais.',
         ['Clique e arraste para criar, mover ou mudar a duração', 'Sugere horários para as missões, e você aprova', 'Replanejar o que ficou para trás', 'Horário da Espanha lado a lado'], agendaVisual),
-      spot('Documentos', 'Tudo pronto para a imigração', 'Guarde passaporte, carta de aceitação, seguro e passagem num só lugar e saiba exatamente o que falta para cada etapa.',
-        ['Arquivos cifrados no servidor, abertos só pela sua conta', 'Carteira por etapa com status e validade', 'Foto do documento direto do celular', 'Baixe tudo antes de embarcar'], docsVisual, true)));
+      docsOff()
+        ? spot('Documentos', 'Tudo pronto para a imigração', 'Saiba exatamente o que falta para cada etapa: passaporte, carta de aceitação, seguro e passagem.',
+          ['Carteira por etapa com status e validade', 'O que cada documento exige, com a fonte oficial', 'No piloto, os arquivos ficam com você'], docsVisual, true)
+        : spot('Documentos', 'Tudo pronto para a imigração', 'Guarde passaporte, carta de aceitação, seguro e passagem num só lugar e saiba exatamente o que falta para cada etapa.',
+          ['Arquivos cifrados no servidor, abertos só pela sua conta', 'Carteira por etapa com status e validade', 'Foto do documento direto do celular', 'Baixe tudo antes de embarcar'], docsVisual, true)));
 }
 
 function featureGrid() {
@@ -459,7 +471,7 @@ function featureGrid() {
     h('div', { class: 'lp-wrap' },
       sectionHead('Recursos', 'O que tem na plataforma', null),
       h('div', { class: 'lp-features' },
-        FEATURES.map(([ic, title, text]) => h('article', { class: 'lp-feature lp-reveal' },
+        featureItems().map(([ic, title, text]) => h('article', { class: 'lp-feature lp-reveal' },
           h('span', { class: 'lp-feature-icon' }, icon(ic, { size: 20 })), h('h3', {}, title), h('p', {}, text))))));
 }
 
@@ -488,7 +500,7 @@ function trust(logged) {
           h('span', { class: 'lp-feature-icon' }, icon('lock', { size: 20 })),
           h('h3', {}, 'Privacidade de verdade'),
           h('ul', { class: 'lp-bullets' },
-            h('li', {}, icon('check', { size: 16 }), h('span', {}, 'Documentos cifrados na sua conta.')),
+            h('li', {}, icon('check', { size: 16 }), h('span', {}, docsOff() ? 'No piloto, seus documentos ficam com você.' : 'Documentos cifrados na sua conta.')),
             h('li', {}, icon('check', { size: 16 }), h('span', {}, 'Você controla a memória do Mentor.')),
             h('li', {}, icon('check', { size: 16 }), h('span', {}, 'Ações da IA só com a sua aprovação.')),
             h('li', {}, icon('check', { size: 16 }), h('span', {}, 'Central de fontes para consulta, com a data de cada conferência.'))),
@@ -501,7 +513,7 @@ function faq() {
     h('div', { class: 'lp-wrap lp-narrow' },
       sectionHead('Perguntas frequentes', 'Dúvidas comuns', null),
       h('div', { class: 'lp-faq' },
-        FAQ.map(([q, a], i) => h('details', { class: 'lp-qa lp-reveal', open: i === 0 },
+        faqItems().map(([q, a], i) => h('details', { class: 'lp-qa lp-reveal', open: i === 0 },
           h('summary', {}, h('span', {}, q), icon('chevron', { size: 18 })),
           h('p', {}, a))))));
 }

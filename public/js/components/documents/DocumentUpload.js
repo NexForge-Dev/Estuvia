@@ -6,6 +6,13 @@ import { h, mount, toast } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { api } from '../../api.js';
 import { fmtDate, fmtSize } from './shared.js';
+import { state } from '../../app.js';
+
+// Piloto (D3): com os Termos/Política em rascunho, o servidor recusa arquivos (/api/content/app → envioDocumentos).
+// A interface esconde o envio e explica o porquê; baixar e excluir o que já existe continua possível.
+export const uploadsOn = () => state.app?.envioDocumentos !== false;
+export const UPLOADS_OFF_TEXT = 'Envio de arquivos desligado no piloto: os Termos e a Política de Privacidade ainda são provisórios. Guarde passaporte, atestados e antecedentes com você; aqui você marca só o andamento de cada documento.';
+export const UploadsOffNote = () => h('p', { class: 'notice warn', role: 'note', 'data-uploads-off': '' }, icon('lock', { size: 12 }), ' ', UPLOADS_OFF_TEXT);
 
 export const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp';
 // A Vercel aceita até 4,5 MB por requisição (e por resposta, no download): 4 MB deixa folga.
@@ -153,7 +160,7 @@ export function DocumentUpload(doc, { onChange, onDelete, missao }) {
         role),
       h('div', { class: 'du-actions' },
         h('a', { class: 'icon-btn sm', href: dl, title: 'Baixar', 'aria-label': `Baixar ${f.nome}` }, icon('arrow', { size: 13 })),
-        old ? null : h('button', { type: 'button', class: 'icon-btn sm', title: 'Substituir (nova versão)', 'aria-label': `Substituir ${f.nome}`, onClick: () => { replaceSerie = f.serie || f.id; input.click(); } }, icon('refresh', { size: 13 })),
+        old || !uploadsOn() ? null : h('button', { type: 'button', class: 'icon-btn sm', title: 'Substituir (nova versão)', 'aria-label': `Substituir ${f.nome}`, onClick: () => { replaceSerie = f.serie || f.id; input.click(); } }, icon('refresh', { size: 13 })),
         h('button', { type: 'button', class: 'icon-btn sm', title: 'Excluir', 'aria-label': `Excluir ${f.nome}`, onClick: () => { confirmBox.hidden = false; } }, icon('trash', { size: 13 }))),
       confirmBox);
   };
@@ -162,6 +169,7 @@ export function DocumentUpload(doc, { onChange, onDelete, missao }) {
     fileRow(f),
     f.anteriores.length ? h('li', { class: 'du-versions' }, h('details', {}, h('summary', {}, `Versões anteriores (${f.anteriores.length})`), h('ul', { class: 'du-list' }, f.anteriores.map((o) => fileRow(o, { old: true }))))) : null,
   ]));
+  if (!uploadsOn()) return h('div', { class: 'du' }, doc.arquivos.length ? list : null, UploadsOffNote());
   return h('div', { class: 'du' }, input, doc.arquivos.length ? list : null, stage, drop,
     h('p', { class: 'du-note' }, icon('lock', { size: 12 }), 'Cifrado no servidor. Abre só pela sua conta.'));
 }
@@ -196,7 +204,7 @@ export async function localDocFiles(userId, docIds) {
 }
 
 export function LocalFilesBanner(files, { onDone }) {
-  if (!files.length) return null;
+  if (!files.length || !uploadsOn()) return null;
   const host = h('section', { class: 'dc-local' });
   const draw = (sending = false) => mount(host,
     h('span', { class: 'dc-local-ic' }, icon('link', { size: 18 })),

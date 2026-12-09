@@ -5,6 +5,7 @@ import { UNIVERSITIES } from '../content/catalog.js';
 import { DOCUMENTS } from '../content/documents.js';
 import { FAQ } from '../content/knowledge.js';
 import { config } from '../config.js';
+import { LEGAL_DRAFT, documentUploadsEnabled } from '../content/legal.js';
 import { requireAuth } from '../security.js';
 import { SCHOLARSHIPS, SCHOLARSHIP_STATUS } from '../content/scholarships.js';
 import { CONSULATES, CITY_GUIDES, CONSULATE_LIST_URL } from '../content/places.js';
@@ -20,7 +21,11 @@ const router = Router();
 const overview = ROUNDS.map(({ numero, sigla, titulo, etapa, banner, icone, resumo, transversal }) => ({ numero, sigla: sigla || null, titulo, etapa, banner, icone, resumo, transversal: Boolean(transversal), missoes: [] }));
 
 // ---------- Público: painel explicativo, login e cadastro ----------
-router.get('/app', (req, res) => res.json({ nome: config.appName, ia: config.aiEnabled ? 'claude' : 'offline', convite: config.inviteOnly, suporte: config.supportEmail }));
+router.get('/app', (req, res) => res.json({
+  nome: config.appName, ia: config.aiEnabled ? 'claude' : 'offline', convite: config.inviteOnly, suporte: config.supportEmail,
+  // Piloto: texto legal provisório (aviso no app) e envio de arquivos de documentos desligado enquanto for rascunho.
+  legalRascunho: LEGAL_DRAFT, envioDocumentos: documentUploadsEnabled(),
+}));
 router.get('/journey', (req, res) => res.json({ template: JOURNEY_TEMPLATE, rounds: overview, milestones: MILESTONES, tags: TAGS, situacao: SITUACAO }));
 
 // Dados da landing (quiz e Mentor de exemplo): os mesmos da plataforma, com fonte e status.
