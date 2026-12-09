@@ -116,6 +116,9 @@ export function stable(value) {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stable(value[k])}`).join(',')}}`;
 }
 
+const STATEMENT_TIMEOUT = /statement timeout|57014/i;
+const TIMEOUT_RETRIES = 2;
+const TIMEOUT_BACKOFF_MS = Number(process.env.ENTITY_TIMEOUT_BACKOFF_MS ?? 1500);
 const MAX_BATCH_OPS = 200;
 const MAX_BATCH_BYTES = 2_000_000;
 
@@ -271,9 +274,33 @@ export function createEntityStore(collections, { label }) {
       bytes += p.size;
     }
     if (cur.length) batches.push(cur);
+    // Tempo-limite de instrução do Supabase sob carga (ex.: importação de todas as fichas do DUA): a transação do
+    // lote foi desfeita inteira no banco, então repetir O MESMO lote é seguro. Nunca dividir: com o lote em partes,
+    // a primeira parte (snapshot, execução) podia ficar gravada sem a ficha, e a importação seguinte achava a
+    // ficha "sem alteração" (tests/radar-hardening-db.test.js). Tempo-limite persistente: erro, sem meio-termo.
+    // Marca como gravadas (versão nova) as operações que o banco confirmou.
+    const record = (items) => {
+      for (const { op, json } of items) {
+        const known = saved.get(op.t);
+        if (op.del) known.delete(op.id);
+        else known.set(op.id, { json, version: op.v == null ? 1 : op.v + 1, seq: known.get(op.id)?.seq ?? null });
+      }
+    };
+    const apply = async (items) => {
+      for (let tentativa = 0; ; tentativa++) {
+        try {
+          await rpc('estuvia_apply', { p_ops: items.map((p) => p.op) });
+          return record(items);
+        } catch (err) {
+          if (!STATEMENT_TIMEOUT.test(err.message) || tentativa >= TIMEOUT_RETRIES) throw err;
+          console.warn(`[${label}] tempo-limite ao gravar ${items.length} operação(ões); tentando de novo (${tentativa + 1}/${TIMEOUT_RETRIES}).`);
+          await new Promise((r) => setTimeout(r, TIMEOUT_BACKOFF_MS * (tentativa + 1)));
+        }
+      }
+    };
     for (const batch of batches) {
       try {
-        await rpc('estuvia_apply', { p_ops: batch.map((p) => p.op) });
+        await apply(batch);
       } catch (err) {
         // Conflito: o banco recusou o lote inteiro. Desfaz essas mudanças na memória (como a transação fez),
         // senão elas seriam reenviadas e recusadas em toda gravação seguinte. Erros de rede: mantém para tentar de novo.
@@ -285,11 +312,6 @@ export function createEntityStore(collections, { label }) {
           }
         }
         throw err;
-      }
-      for (const { op, json } of batch) {
-        const known = saved.get(op.t);
-        if (op.del) known.delete(op.id);
-        else known.set(op.id, { json, version: op.v == null ? 1 : op.v + 1, seq: known.get(op.id)?.seq ?? null });
       }
     }
     return pending.length;

@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'estuvia-hardening-db-'));
 Object.assign(process.env, {
+  ENTITY_TIMEOUT_BACKOFF_MS: '0',
   DB_PROVIDER: 'supabase', STORAGE_PROVIDER: 'local', APP_ENV: 'development', RADAR_SCHEDULER: 'off',
   SUPABASE_URL: 'https://testeref.supabase.co', SUPABASE_SECRET_KEY: 'chave-de-teste', SUPABASE_PROD_PROJECT_REF: '', SUPABASE_DEV_PROJECT_REF: '',
   DATA_FILE: path.join(tmp, 'db.json'), RADAR_DATA_FILE: path.join(tmp, 'radar.json'), MEDIA_DIR: path.join(tmp, 'media'),
@@ -22,10 +23,12 @@ const seed = (f) => new TextDecoder('windows-1252').decode(fs.readFileSync(new U
 
 const pg = new PGlite();
 let falharApply = 0;
+let falharProgramas = false; // tempo-limite persistente só nas gravações das fichas (linhas pesadas de radar_programs)
 const rpc = async (name, args) => {
   try {
     if (name === 'estuvia_apply') {
       if (falharApply > 0) { falharApply -= 1; throw new Error('canceling statement due to statement timeout'); }
+      if (falharProgramas && args.p_ops.some((o) => o.t === 'radar_programs')) throw new Error('canceling statement due to statement timeout');
       return (await pg.query('select public.estuvia_apply($1::jsonb) as r', [JSON.stringify(args.p_ops)])).rows[0].r;
     }
     if (name === 'estuvia_changes') return (await pg.query('select public.estuvia_changes($1::bigint, $2::text[]) as r', [args.p_since, args.p_tables])).rows[0].r;
@@ -114,8 +117,12 @@ test('correção do admin gravada no banco sobrevive a um novo deploy e a uma co
 test('falha do banco no meio de uma importação: 503, banco e memória sem meio-termo; repetir grava', async () => {
   const alterada = seed('dua-ficha-404508-biotecnologia.html').replace('UN NIVEL DE ESPAÑOL B1', 'UN NIVEL DE ESPAÑOL C2');
   const antesBanco = (await one(`select data->'fichaDua' as f from public.radar_programs where id = $1`, [PROG])).f;
-  falharApply = 1;
-  await assert.rejects(replay.importCollected('dua-fichas', { paginas: [ficha(alterada)], robots: { 'https://www.juntadeandalucia.es': '' } }), (e) => e.status === 503 && e.run.persistido === false);
+  // Tempo-limite que persiste na gravação da ficha (um tempo-limite passageiro agora é repetido em lotes menores:
+  // entities.js). O lote é dividido até a operação da ficha, que continua falhando: 503 e nada fica pela metade.
+  falharProgramas = true;
+  try {
+    await assert.rejects(replay.importCollected('dua-fichas', { paginas: [ficha(alterada)], robots: { 'https://www.juntadeandalucia.es': '' } }), (e) => e.status === 503 && e.run.persistido === false);
+  } finally { falharProgramas = false; }
   assert.deepEqual((await one(`select data->'fichaDua' as f from public.radar_programs where id = $1`, [PROG])).f, antesBanco, 'banco intacto');
   assert.equal(prog().fichaDua.idiomasExigidos[0].nivel, 'B1', 'memória recarregada do banco');
   const falhas = (await pg.query(`select data from public.radar_runs where data->>'persistido' = 'false'`)).rows;
