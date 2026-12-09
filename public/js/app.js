@@ -301,6 +301,13 @@ async function render() {
     contato.append(h('span', {}, 'Precisa de ajuda?'), ' ', h('a', { href: `mailto:${state.app.suporte}` }, state.app.suporte));
     contato.hidden = false;
   }
+  // Piloto: enquanto Termos e Política forem rascunho (server/content/legal.js), o aviso fica em todas as telas do app.
+  const piloto = document.getElementById('pilot-legal');
+  if (piloto) {
+    const mostrar = Boolean(state.me && state.app?.legalRascunho && !isAdminMode() && !isFocusPath(path));
+    if (mostrar && !piloto.firstChild) piloto.append(h('span', {}, 'Piloto fechado: Termos e Política de Privacidade provisórios.'), ' ', h('a', { href: '#/privacidade' }, 'Ler'));
+    piloto.hidden = !mostrar;
+  }
   if (!isAdminMode()) mountMentorLauncher();
   else document.getElementById('assistant-root')?.replaceChildren();
   // Avisos ao vivo (Radar, preços de passagem) enquanto o estudante estiver logado.

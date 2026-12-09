@@ -10,6 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'estuvia-entities-'));
 Object.assign(process.env, {
+  ENTITY_TIMEOUT_BACKOFF_MS: '0',
   DB_PROVIDER: 'supabase', STORAGE_PROVIDER: 'local', APP_ENV: 'development',
   SUPABASE_URL: 'https://testeref.supabase.co', SUPABASE_SECRET_KEY: 'chave-de-teste',
   SUPABASE_PROD_PROJECT_REF: '', SUPABASE_DEV_PROJECT_REF: '',
@@ -363,4 +364,37 @@ test('Radar lido em paralelo com a base principal: gravações só liberadas dep
   R4.data().programs.find((p) => p.id === 'prog2').nome = 'não pode gravar';
   await R4.save().catch(() => {}); // sem sincronizador liberado: nada vai ao banco
   assert.equal((await one(`select nome from public.radar_programs where id = 'prog2'`)).nome, 'Máster Y2');
+});
+
+test('importação grande: tempo-limite passageiro do Supabase repete o MESMO lote (atômico); persistente vira erro (piloto, P1-1)', async () => {
+  const radar = await import('../server/radar/db.js');
+  const real = rpcFor(pg);
+  const tamanhos = [];
+  let falhas = 2; // dois tempos-limite seguidos, depois o banco responde
+  database.setRpcForTests(async (name, args) => {
+    if (name === 'estuvia_apply') {
+      tamanhos.push(args.p_ops.length);
+      if (falhas > 0) { falhas -= 1; throw database.rpcError('canceling statement due to statement timeout'); }
+    }
+    return real(name, args);
+  });
+  try {
+    for (let i = 0; i < 150; i++) radar.data().programs.push({ id: `ficha${i}`, universidadeId: 'uca', nome: `Máster ${i}`, fichaDua: { texto: 'x'.repeat(200) } });
+    await radar.save();
+    assert.ok(radar.radarStoreHealth().ok, 'gravação confirmada, sem 503');
+    assert.equal((await one(`select count(*)::int as n from public.radar_programs where id like 'ficha%'`)).n, 150, 'todas as fichas gravadas');
+    assert.equal(new Set(tamanhos).size, 1, `sempre o mesmo lote inteiro, nunca dividido: ${tamanhos.join(',')}`);
+    assert.equal(tamanhos.length, 3);
+
+    // Persistente: desiste depois das novas tentativas, sem gravar nada do lote.
+    falhas = 99;
+    radar.data().programs.find((p) => p.id === 'ficha0').nome = 'não gravado';
+    await radar.save().catch(() => {});
+    assert.equal(radar.radarStoreHealth().ok, false, 'falha visível (a rota responde 503)');
+    assert.equal((await one(`select nome from public.radar_programs where id = 'ficha0'`)).nome, 'Máster 0');
+  } finally {
+    database.setRpcForTests(real);
+    falhas = 0;
+    await radar.save().catch(() => {});
+  }
 });

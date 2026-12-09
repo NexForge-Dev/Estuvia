@@ -379,7 +379,40 @@ export function programCatalog({ user = null, now = Date.now() } = {}) {
     .map((u) => ({ id: u.id, sigla: u.sigla, nome: u.nome, cidade: u.cidade, logo: u.logo || null, total: count.get(u.id) || 0 }))
     .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'es'));
   const verificadas = d.sources.filter((s) => ['dua-catalogo', 'dua-fichas', 'ugr-catalogo'].includes(s.id)).map((s) => ({ id: s.id, titulo: s.rotuloPublico || s.titulo, verificadaEm: s.ultimaVerificacaoOk || null }));
-  return { anoAcademico: list.anoAcademico, total: programas.length, comGraduacao: Boolean(curso), universidades, programas, fontes: verificadas };
+  return { anoAcademico: list.anoAcademico, total: programas.length, comGraduacao: Boolean(curso), universidades, programas, fontes: verificadas, cobertura: catalogCoverage({ now, contagem: count }) };
+}
+
+// Catálogo do DUA vencido (para o estudante): mesmo limite do Radar para "informação desatualizada".
+export const CATALOG_STALE_HOURS = STALE_AFTER_HOURS;
+// Importação recente (para o administrador): o coletor roda de hora em hora; 24 h sem catálogo = parado.
+export const CATALOG_IMPORT_MAX_HOURS = 24;
+
+/**
+ * Cobertura do catálogo: sem a importação do DUA (npm run radar:import, que roda num PC: a Junta bloqueia a
+ * nuvem), um ambiente novo só tem os mestrados da UGR, do catálogo próprio dela. Isso nunca pode parecer a
+ * oferta completa: as universidades sem mestrados são listadas e `completo` fica falso.
+ */
+export function catalogCoverage({ now = Date.now(), contagem = null } = {}) {
+  const d = data();
+  const count = contagem || d.programs.filter((p) => !p.ausenteNoCatalogo).reduce((m, p) => m.set(p.universidadeId, (m.get(p.universidadeId) || 0) + 1), new Map());
+  const porUniversidade = Object.values(UNIVERSITY_INFO).map((u) => ({ id: u.id, sigla: u.sigla, total: count.get(u.id) || 0 }));
+  const semProgramas = porUniversidade.filter((u) => !u.total);
+  const ok = sourceById('dua-catalogo')?.ultimaVerificacaoOk || null;
+  const horas = ok ? Math.floor((now - Date.parse(ok)) / 3600e3) : null;
+  const completo = !semProgramas.length && Boolean(ok);
+  const desatualizado = horas !== null && horas > CATALOG_STALE_HOURS;
+  const siglas = semProgramas.map((u) => u.sigla).join(', ');
+  const aviso = !completo
+    ? `Catálogo incompleto: ${semProgramas.length ? `ainda sem os mestrados de ${semProgramas.length} universidade(s) (${siglas})` : 'o catálogo do DUA ainda não foi importado'}. Esta lista não é a oferta completa: confira no catálogo oficial do DUA.`
+    : desatualizado ? `Catálogo do DUA verificado há ${Math.floor(horas / 24)} dia(s): pode haver mestrados novos ou alterados. Confira no catálogo oficial do DUA.` : null;
+  return {
+    completo, desatualizado, aviso,
+    universidades: porUniversidade.length, comProgramas: porUniversidade.length - semProgramas.length,
+    semProgramas: semProgramas.map((u) => u.sigla),
+    catalogoDuaVerificadoEm: ok, horasDesdeCatalogoDua: horas,
+    importacaoRecente: horas !== null && horas <= CATALOG_IMPORT_MAX_HOURS,
+    catalogoOficialUrl: sourceById('dua-catalogo')?.url || null,
+  };
 }
 
 // "Aberta" só com edital verificável: status editorial + prazo vigente (AAAA-MM-DD) + link do edital.

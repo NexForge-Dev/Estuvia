@@ -17,6 +17,7 @@
     "backup:run": "node scripts/backup/run.mjs",
     "backup:restore": "node scripts/backup/restore.mjs",
     "radar:import": "node scripts/radar-import.mjs",
+    "radar:verify": "node scripts/radar-verify.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "dev:ai": "node --env-file-if-exists=.env.ai.local --watch server/index.js",
     "ai:start": "node --env-file-if-exists=.env.ai.local scripts/ai/ctl.mjs start",

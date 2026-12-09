@@ -20,6 +20,7 @@ import { SCHOLARSHIPS } from '../content/scholarships.js';
 import { findPrograms } from '../radar/service.js';
 import { resolveContext, quickAnswer } from '../assistant-context.js';
 import { GLOSSARY } from '../../public/js/glossary.js';
+import { sourceById } from '../content/sources.js';
 import { computeTravel, agendaChanges as travelAgendaChanges } from '../travel-engine.js';
 
 // Ações rápidas do painel (o estudante não precisa saber formular a pergunta).
@@ -111,6 +112,9 @@ const INTENTS = [
   // Pesquisa na web e vídeos (fontes gratuitas, com origem e data). Pedido explícito: não captura "quando começam as aulas".
   { id: 'videos', test: (t) => /\b(videos?|videoaulas?|youtube|tutoria(l|is))\b/.test(t) || (/\baulas?\b.{0,6}\b(sobre|de como|explicando|ensinando|que expliq\w*)\b/.test(t) && !/\b(comec\w*|inicio|inicia\w*)\b/.test(t)), run: videosSearch },
   { id: 'web', test: (t) => /\b(noticias?|novidades?|manchetes?)\b|\b(pesquis|busc|procur)\w* na (web|internet)\b|\bpesquis\w* (sobre|a respeito)\b|\bo que (saiu|ha de novo|tem de novo)\b/.test(t), run: webSearch },
+  // Pedir a autorização de estudos já na Espanha (turista): sempre os DOIS caminhos e a Missão 5.10. Antes de
+  // visto/consulado/viagem, que respondiam só um dos caminhos (ou "não entendi", em inglês).
+  { id: 'rota-espanha', test: (t) => SPAIN_ROUTE_WHERE.test(t) && SPAIN_ROUTE_WHAT.test(t), run: spainRoute },
   // Viagem (antes de agenda e finanças: "reorganiza minha viagem", "quanto vou gastar com bagagem")
   { id: 'viagem-mudou', test: (t) => /(passagem|voo|viagem)\b.{0,20}\b(mudou|mudaram|foi alterad\w*|remarcad\w*|cancelad\w*)|reorganiz\w* (a |minha )?viagem/.test(t), run: travelChanged },
   { id: 'viagem-bagagem', test: (t) => /\bbagage(m|ns)\b/.test(t) && /(quanto|custo|custa|gastar|pagar|preco)/.test(t), run: travelBaggage },
@@ -854,6 +858,35 @@ async function documents(u) {
     texto: pend.length ? `Faltam **${pend.length} documento(s)**${finalidade ? ` para ${finalidade === 'visto' ? 'o visto' : 'o financiamento'}` : ''}. Os mais importantes agora: ${pend.filter((x) => x.exigencia === 'requerido').slice(0, 3).map((x) => x.nome).join(', ') || pend.slice(0, 3).map((x) => x.nome).join(', ')}.\n\nQuando um ficar pronto, toque nele ou me conte ("meu histórico está pronto").` : 'Todos os documentos das suas missões estão prontos ou não se aplicam. 👏',
     cartoes: [{ tipo: 'documentos', itens: d.documentos, consulado: d.consulado, aviso: d.aviso, proximo: d.proximo }],
     sugestoes: [d.proximo && rota(d.proximo.rota, d.proximo.acao || 'Abrir documento'), rota('/documentos', 'Abrir meus documentos'), finalidade !== 'visto' && msg('O que preciso preparar para o visto?')],
+  });
+}
+
+// ---------- Onde pedir a autorização de estudos (Missão 5.10) ----------
+
+// PT/ES/EN, já normalizado (minúsculas, sem acentos).
+const SPAIN_ROUTE_WHERE = /\b(turista|tourist|como turista|as a tourist|(ja|estando|estou|ainda|ya|already|while|when)( estando| estou| estar| esta| in| em| en| na)? (na |en |in )?espa(nha|na)|in spain|dentro da espanha|da propria espanha|la na espanha|extranjeria|mercurio)\b/;
+const SPAIN_ROUTE_WHAT = /\b(visto|visado|visa|estancia|autorizac\w*|autorizacion|permiso|permit|student stay|study stay|estadia (de|por) estud\w*)\b/;
+
+function spainRoute(u) {
+  const jr = u.jr;
+  const escolhida = jr?.dados?.rotaVisto || null;
+  const missao = (id) => (jr ? rota(`/j/${jr.id}/m/${id}`, `Abrir Missão ${id}`) : null);
+  return reply(u, 'rota-espanha', {
+    texto: `Sim: há **dois caminhos legais** para a autorização de estudos superiores. Você escolhe na **Missão 5.10** (Rodada 5)${escolhida ? `; hoje a sua jornada está no caminho **${escolhida === 'espanha' ? 'já na Espanha' : 'do consulado'}**` : ''}.
+
+**1. No consulado, antes de viajar (o padrão)**
+- Visto de estudos no consulado que atende o seu estado, pedido pelo menos 2 meses antes do início das aulas; o consulado responde em até 1 mês.
+- Você viaja com o visto aprovado: é o caminho de menor risco. O atestado médico é exigido (Missões 5.1 a 5.9).
+
+**2. Já na Espanha, entrando como turista (alternativa, com riscos)**
+- Previsto no RD 1155/2024, art. 54.3 (em vigor desde 20/05/2025): quem está na Espanha em situação regular pode pedir a estância por estudos superiores na Oficina de Extranjería da província ou pela sede eletrônica (Mercurio).
+- Prazo: pelo menos 2 meses antes do fim da estadia legal. Como turista (até 90 dias), na prática **nos primeiros 30 dias depois da entrada**; a Estuvia usa 28 dias como margem (Missão 7.10).
+- Riscos: o prazo é curto; a resposta leva até 2 meses e **sem resposta, o pedido é considerado negado**; se for negado ou o prazo passar, é preciso sair da Espanha ao fim da estadia de turista; **não viaje para fora da Espanha durante a análise** sem confirmar com a Oficina de Extranjería. Na fronteira podem pedir passagem de volta, hospedagem e dinheiro.
+- O atestado médico não é exigido (Missões 7.10 a 7.12).
+
+Os requisitos de fundo são os mesmos nos dois caminhos (admissão com matrícula paga, meios econômicos, seguro saúde e antecedentes). Nenhum dos dois garante a autorização: quem decide é o consulado ou a Extranjería.`,
+    sugestoes: [missao('5.10') || rota('/jornadas/nova', 'Criar minha jornada'), missao('7.10'), msg('Quanto preciso comprovar para o visto?')],
+    fontes: [sourceById('O38'), sourceById('O6'), sourceById('O7')].map((f) => f && { titulo: f.titulo, url: f.url, orgao: f.orgao }),
   });
 }
 

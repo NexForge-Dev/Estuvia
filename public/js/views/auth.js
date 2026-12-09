@@ -175,7 +175,7 @@ export function registerView(codigo) {
     convite, nome, email, senha,
     h('div', { class: 'auth-consent' },
       h('label', { class: 'check', for: 'auth-aceite' }, aceite,
-        h('span', {}, 'Li e aceito os ', h('a', { href: '#/termos', target: '_blank', rel: 'noopener' }, 'Termos de Uso'), ' e a ', h('a', { href: '#/privacidade', target: '_blank', rel: 'noopener' }, 'Política de Privacidade'), '. A Estuvia orienta, mas não substitui os sistemas oficiais.')),
+        h('span', {}, 'Li e aceito os ', h('a', { href: '#/termos', target: '_blank', rel: 'noopener' }, 'Termos de Uso'), ' e a ', h('a', { href: '#/privacidade', target: '_blank', rel: 'noopener' }, 'Política de Privacidade'), state.app?.legalRascunho ? ' (provisórios, em revisão jurídica)' : null, '. A Estuvia orienta, mas não substitui os sistemas oficiais.')),
       aceiteErr,
       h('label', { class: 'check', for: 'auth-maior' }, maior, h('span', {}, 'Tenho 18 anos ou mais.')),
       maiorErr),

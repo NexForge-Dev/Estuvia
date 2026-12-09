@@ -186,6 +186,13 @@ export const SOURCES = [
   { id: 'O35', orgao: 'Boletín Oficial del Estado', titulo: 'Real Decreto 1155/2024 (Reglamento de Extranjería), art. 57: trabalho de quem tem autorização de estudos', url: 'https://www.boe.es/buscar/act.php?id=BOE-A-2024-24099', revisadoEm: '2026-11-17', tipo: 'oficial' },
   { id: 'O37', orgao: 'Universidad de Granada: Escuela Internacional de Posgrado', titulo: 'Formalización de la matrícula de máster (Automatrícula, carta de pago e documentação de títulos estrangeiros)', url: 'https://escuelaposgrado.ugr.es/masteres-oficiales/futuros-estudiantes/matricula/formalizacion-matricula', revisadoEm: '2026-11-23', tipo: 'oficial' },
   { id: 'O36', orgao: 'Universidad Pablo de Olavide: Relaciones Internacionales', titulo: 'Alojamiento, quarto em apartamento compartilhado em Sevilla: €300–400/mês', url: 'https://www.upo.es/intl/alojamiento', revisadoEm: '2026-11-19', tipo: 'oficial' },
+  // Conferida em 09/12/2026 (lista de correções do piloto): art. 54.3 permite pedir a estância por estudos superiores
+  // já na Espanha, em situação regular (ex.: turista), pelo menos 2 meses antes do fim da estadia legal. Em vigor desde 20/05/2025.
+  { id: 'O38', orgao: 'Boletín Oficial del Estado', titulo: 'Real Decreto 1155/2024 (Reglamento de Extranjería), art. 54.3: pedido da estância por estudos já na Espanha', url: 'https://www.boe.es/buscar/act.php?id=BOE-A-2024-24099', revisadoEm: '2026-12-09', tipo: 'oficial' },
+  // Detalhes do Consulado em São Paulo (seguro, meios, passaporte, RG/RNE) da lista de correções do piloto, conferidos
+  // por João em 09/12/2026. A página do visto de estudos não abre para leitura automática (filtro vazio; /pt/ responde 401):
+  // o link aponta para a listagem de vistos do consulado; confirme o link direto da página do visto de estudos.
+  { id: 'O39', orgao: 'Consulado Geral da Espanha em São Paulo', titulo: 'Visto nacional de estudos: requisitos do Consulado em São Paulo', url: 'https://www.exteriores.gob.es/Consulados/saopaulo/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados', revisadoEm: '2026-12-09', tipo: 'oficial' },
 ];
 
 export const sourceById = (id) => SOURCES.find((s) => s.id === id) || null;

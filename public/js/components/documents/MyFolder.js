@@ -6,7 +6,7 @@ import { h, mount, toast } from '../../ui.js';
 import { icon } from '../../icons.js';
 import { api } from '../../api.js';
 import { fmtDate, fmtSize } from './shared.js';
-import { uploadFile, ACCEPT } from './DocumentUpload.js';
+import { uploadFile, ACCEPT, uploadsOn, UploadsOffNote } from './DocumentUpload.js';
 
 // Os de viagem primeiro no seletor; o resto do catálogo vem depois.
 const TRAVEL_FIRST = ['passaporte', 'admissao', 'visto', 'seguro', 'passagem', 'comprovante-moradia', 'meios', 'carta-bolsa'];
@@ -27,9 +27,10 @@ export function MyFolder({ onChange } = {}) {
       h('div', { class: 'mf-head' },
         h('div', {},
           h('h2', { id: 'mf-title' }, icon('folder', { size: 18 }), 'Minha pasta'),
-          h('p', { class: 'mf-sub' }, n ? `${n} arquivo${n > 1 ? 's' : ''} guardado${n > 1 ? 's' : ''} para levar com você.` : 'Guarde aqui passaporte, carta de aceitação, seguro, passagem… e abra pelo celular quando precisar.')),
-        adding ? null : h('button', { type: 'button', class: 'btn btn-cta', onClick: () => { adding = true; draw(); } }, icon('file', { size: 16 }), 'Guardar documento')),
-      adding ? form() : null,
+          h('p', { class: 'mf-sub' }, n ? `${n} arquivo${n > 1 ? 's' : ''} guardado${n > 1 ? 's' : ''} para levar com você.` : uploadsOn() ? 'Guarde aqui passaporte, carta de aceitação, seguro, passagem… e abra pelo celular quando precisar.' : 'No piloto, seus arquivos ficam com você.')),
+        adding || !uploadsOn() ? null : h('button', { type: 'button', class: 'btn btn-cta', onClick: () => { adding = true; draw(); } }, icon('file', { size: 16 }), 'Guardar documento')),
+      uploadsOn() ? null : UploadsOffNote(),
+      adding && uploadsOn() ? form() : null,
       n ? h('ul', { class: 'mf-list' }, data.arquivos.map(row)) : null);
   }
 

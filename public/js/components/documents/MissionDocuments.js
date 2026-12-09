@@ -7,7 +7,7 @@ import { icon } from '../../icons.js';
 import { api } from '../../api.js';
 import { ensureStyles, EstadoPill, GRUPOS } from './shared.js';
 import { openDocumentPanel } from './DocumentDetailPanel.js';
-import { uploadFile, ACCEPT } from './DocumentUpload.js';
+import { uploadFile, ACCEPT, uploadsOn } from './DocumentUpload.js';
 
 /** opts: { journeyId, missionId, onChange } — devolve o elemento e carrega sozinho. */
 export function MissionDocuments({ journeyId, missionId, onChange }) {
@@ -40,8 +40,8 @@ export function MissionDocuments({ journeyId, missionId, onChange }) {
       EstadoPill(v), icon('chevron', { size: 14 })),
     acoes && v.mensagem ? h('p', { class: 'md-doc-msg' }, v.mensagem) : null,
     acoes ? h('div', { class: 'md-doc-actions' },
-      h('button', { type: 'button', class: 'btn btn-sm btn-cta', onClick: () => send(v) }, icon('file', { size: 13 }), ' Enviar'),
-      h('button', { type: 'button', class: 'btn btn-sm', onClick: () => put(v.id, { estado: 'pronto', declarado: true }, `"${v.nome}" marcado como já obtido na sua Carteira.`) }, icon('check', { size: 13 }), ' Já tenho'),
+      uploadsOn() ? h('button', { type: 'button', class: 'btn btn-sm btn-cta', onClick: () => send(v) }, icon('file', { size: 13 }), ' Enviar') : null,
+      h('button', { type: 'button', class: `btn btn-sm${uploadsOn() ? '' : ' btn-cta'}`, onClick: () => put(v.id, { estado: 'pronto', declarado: true }, `"${v.nome}" marcado como já obtido na sua Carteira.`) }, icon('check', { size: 13 }), ' Já tenho'),
       v.atendivelPor?.length ? h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onClick: () => put(v.id, { atendidoPor: v.atendivelPor[0].id }, 'Registrado: o outro documento já atende.') }, icon('link', { size: 13 }), ` Meu ${v.atendivelPor[0].nome.split(' ')[0].toLowerCase()} já mostra isso`) : null,
       h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onClick: () => open(v.id) }, icon('help', { size: 13 }), ' Como conseguir')) : null);
 
@@ -71,7 +71,7 @@ export function MissionDocuments({ journeyId, missionId, onChange }) {
       grupo(GRUPOS[1], d.opcionais || []),
       grupo(GRUPOS[2], d.contingencia || []),
       d.naoNecessarios.length ? h('p', { class: 'md-docs-na' }, `Não se aplicam a você: ${d.naoNecessarios.map((v) => v.nome.replace(/ \(.*\)$/, '')).join(', ')}.`) : null,
-      h('p', { class: 'md-docs-na' }, icon('lock', { size: 11 }), ' Vai para Documentos, cifrado. Enviar é opcional.'));
+      h('p', { class: 'md-docs-na' }, icon('lock', { size: 11 }), uploadsOn() ? ' Vai para Documentos, cifrado. Enviar é opcional.' : ' No piloto, os arquivos ficam com você: marque aqui só o andamento.'));
   };
   load();
   return root;

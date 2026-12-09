@@ -26,6 +26,7 @@ Antes do primeiro atendimento, confira em `GET /api/content/app`: `convite: true
 
 | Data | Quem testou | Resultado |
 |---|---|---|
+| 09/12/2026 | Claude, servidor **local** (base JSON isolada, sem Resend), conta de teste | OK: senha do admin errada → 403; link gerado (válido 60 min) → 200; nova senha pelo link → 200; o mesmo link de novo → 400 (uso único); login com a senha antiga → 401; com a nova → 200. **Falta o teste em produção** (com `ALLOWED_ORIGIN` e uma conta criada por convite). |
 | | | |
 
 ## 2. "Alguém pode ter entrado na minha conta"
