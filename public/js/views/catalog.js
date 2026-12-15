@@ -106,6 +106,10 @@ export async function catalogView() {
     const areas = [...new Set(programas.flatMap((p) => p.ramos || []))].sort();
     const modalidades = [...new Set(programas.flatMap((p) => p.modalidades || [p.modalidade]).filter(Boolean))].sort();
     const comUni = universidades.filter((u) => u.total).length;
+    // Um número só, com a origem junto: os do DUA têm código; os sem código vêm do catálogo próprio da UGR
+    // (importação de 30/11/2026: 923 no DUA + 18 da UGR = 941).
+    const semDua = programas.filter((p) => !p.codigoDua).length;
+    const origem = semDua ? `: ${programas.length - semDua} do catálogo do Distrito Único Andaluz (DUA) e ${semDua} só do catálogo próprio da UGR` : ', do catálogo do Distrito Único Andaluz (DUA)';
     const fonte = cat.fontes.find((s) => s.id === 'dua-catalogo')?.verificadaEm;
     const search = h('input', { type: 'search', class: 'mest-search', placeholder: 'Buscar por nome, universidade, cidade ou código…', 'aria-label': 'Buscar mestrado', value: filters.q });
     let timer = null;
@@ -126,7 +130,7 @@ export async function catalogView() {
       h('header', { class: 'page-head' }, h('div', {},
         h('p', { class: 'eyebrow' }, 'Rodada 1 · Missões 1.2 e 1.3'),
         h('h1', {}, icon('cap', { size: 26 }), ' Mestrados'),
-        h('p', { class: 'muted' }, `${programas.length} mestrados oficiais em ${comUni} ${comUni === 1 ? 'universidade pública' : 'universidades públicas'} da Andaluzia${fonte ? ', do catálogo do Distrito Único Andaluz (DUA)' : ', pelos catálogos oficiais das universidades (a coleta do DUA ainda não rodou)'}. Critérios de seleção, idioma e graduações aceitas vêm da ficha oficial de cada mestrado, quando já coletada.`),
+        h('p', { class: 'muted' }, `${programas.length} mestrados oficiais em ${comUni} ${comUni === 1 ? 'universidade pública' : 'universidades públicas'} da Andaluzia${fonte ? origem : ', pelos catálogos oficiais das universidades (a coleta do DUA ainda não rodou)'}. Critérios de seleção, idioma e graduações aceitas vêm da ficha oficial de cada mestrado, quando já coletada.`),
         fonte ? h('p', { class: 'muted small' }, icon('shield', { size: 12 }), ` Catálogo verificado em ${fmtDate(fonte)}. Confirme sempre na ficha oficial antes de se candidatar.`) : null,
         // Sem a importação do DUA, a lista não é a oferta completa: o aviso nunca some enquanto faltar universidade.
         cat.cobertura?.aviso ? h('p', { class: 'notice warn', role: 'status', 'data-catalog-coverage': cat.cobertura.completo ? 'desatualizado' : 'incompleto' }, cat.cobertura.aviso,

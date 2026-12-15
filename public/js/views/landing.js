@@ -19,8 +19,7 @@ const FEATURES = [
   ['home2', 'Meu novo lar', 'Compare moradias, confira antes de pagar com o checklist antifraude e ligue a escolha ao orçamento.'],
   ['plane', 'Minha viagem', 'Rotas cotadas pelo custo total, itinerário e uma chegada planejada passo a passo.'],
   ['chat', 'Mentor', 'Conhece sua jornada, prazos e finanças. Cita fontes, não inventa requisitos e pede confirmação antes de agir.'],
-  ['globe', 'Radar de oportunidades', 'Acompanha fontes oficiais e avisa quando saem novas datas, editais e convocatórias.'],
-  ['users', 'Comunidade', 'Pergunte a quem já passou pelo processo, num espaço moderado e focado na sua etapa.'],
+  // Piloto fechado (15/12/2026): Radar e Comunidade não estão abertos aos convidados, por isso não são anunciados aqui.
   ['trophy', 'Conquistas', 'Marcos e conquistas que mostram o quanto você já avançou, para manter o ritmo até o fim.'],
 ];
 
@@ -105,9 +104,10 @@ function hero(primary, logged) {
   return h('section', { class: 'lp-hero' },
         h('div', { class: 'lp-wrap lp-hero-grid' },
       h('div', { class: 'lp-hero-copy' },
-        h('span', { class: 'lp-pill' }, 'Mestrado oficial na Espanha, começando por Granada'),
+        h('span', { class: 'lp-pill' }, 'Piloto fechado, só por convite'),
         h('h1', {}, 'Seu mestrado na Espanha, um passo de cada vez.'),
         h('p', { class: 'lp-lead' }, 'Escolher o curso, se candidatar no DUA, juntar o dinheiro, tirar o visto, achar onde morar e se regularizar na chegada. A Estuvia põe tudo isso numa lista de passos, com os documentos de cada um e os prazos oficiais, assim que são publicados.'),
+        h('p', { class: 'notice', role: 'note' }, 'Piloto fechado e em desenvolvimento: o acesso é só por convite, para um grupo pequeno de pessoas que testam a plataforma e ajudam a corrigir o que falta.'),
         h('div', { class: 'lp-ctas' }, primary(),
           logged ? null
             : h('a', { href: '#diagnostico', class: 'btn btn-ghost btn-lg', onClick: scrollTo('diagnostico') }, icon('target', { size: 16 }), 'Descobrir onde estou')),
@@ -524,7 +524,7 @@ function finalCta(primary, logged) {
       h('div', { class: 'lp-final lp-reveal' },
         h('div', { class: 'lp-glow lp-glow-c', 'aria-hidden': 'true' }),
         h('h2', {}, logged ? 'Sua jornada continua.' : 'Comece pela primeira rodada.'),
-        h('p', {}, logged ? 'Volte ao painel e siga o próximo passo recomendado.' : 'Crie a conta e responda 5 perguntas. A jornada sai na hora, montada para o seu caso.'),
+        h('p', {}, logged ? 'Volte ao painel e siga o próximo passo recomendado.' : 'Com o seu convite, crie a conta e responda cerca de 20 perguntas curtas, uma por tela. A jornada sai na hora, montada para o seu caso.'),
         h('div', { class: 'lp-ctas lp-ctas-center' }, primary(),
           logged ? null : h('a', { href: '#/entrar', class: 'btn btn-ghost btn-lg' }, 'Já tenho conta')))));
 }

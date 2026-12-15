@@ -41,7 +41,7 @@ const ROWS = [
   ['Outros idiomas', (o) => (o.outrosIdiomas.length ? h('div', { class: 'stack-sm' }, o.outrosIdiomas.map((x) => status(x))) : h('span', { class: 'muted small' }, o.temFichaDua ? 'Nenhum exigido pela ficha' : 'Sem dado da ficha do DUA'))],
   ['Como é a seleção', selecao],
   ['Peso da nota média', (o) => (o.pesoNota == null ? nd() : o.pesoNota === 0 ? h('span', {}, 'A nota não entra nos critérios') : h('strong', {}, `${o.pesoNota}%`))],
-  ['Sua nota na escala espanhola', (o) => (o.pesoNota ? status(o.nota) : h('span', { class: 'muted small' }, '—'))],
+  ['Sua nota na escala espanhola', (o) => (o.pesoNota ? status(o.nota) : h('span', { class: 'muted small' }, '-'))],
   ['Pontos de atenção', (o) => h('span', { class: `chip-status t-${o.pontosDeAtencao ? 'warn' : 'ok'}` }, o.pontosDeAtencao ? `${o.pontosDeAtencao} ponto(s)` : 'Nenhum')],
   ['Fontes', (o) => h('div', { class: 'stack-sm' },
     o.fichaDuaUrl ? h('a', { href: o.fichaDuaUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Ficha no DUA ', icon('external', { size: 12 })) : null,
