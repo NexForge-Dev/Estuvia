@@ -138,7 +138,7 @@ test('5/13: decisões externas — aguardando resultado, depois admissão destac
   let r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'aguardando' });
   assert.equal(find(r.data.journey, '4.1').status, 'bloqueada');
   assert.ok(find(r.data.journey, '4.1').bloqueadaPor.some((b) => b.externo), 'bloqueio externo, não falha do estudante');
-  r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido' });
+  r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido', confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(r.status, 200);
   const m41 = find(r.data.journey, '4.1');
   assert.equal(m41.status, 'disponivel');
@@ -147,11 +147,11 @@ test('5/13: decisões externas — aguardando resultado, depois admissão destac
   assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'xyz' })).status, 400);
   r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'lista-espera' });
   assert.equal(find(r.data.journey, '3.10').status !== 'nao-aplicavel', true, 'missão condicional de lista de espera aparece');
-  await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido' });
+  await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido', confirmo: true, evidencia: 'Ref. teste 123' });
 });
 
 test('14: visto aprovado libera conferência e prioriza viagem', async () => {
-  const r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'visto', valor: 'aprovado' });
+  const r = await req('PUT', `/journeys/${jid}/situacao`, { campo: 'visto', valor: 'aprovado', confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(find(r.data.journey, '5.9').status, 'disponivel');
   assert.equal(find(r.data.journey, '5.9').prioridade, 'critica', 'conferir o visto vira prioridade');
   assert.equal(find(r.data.journey, '6.3').status, 'bloqueada', 'passagem ainda depende da escolha do mestrado (1.3)');

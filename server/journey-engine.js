@@ -11,7 +11,8 @@ import { sourceById } from './content/sources.js';
 import { consulateForState, consulateResult, CONSULATE_LIST_URL } from './content/places.js';
 import { computeFinance } from './finance-engine.js';
 import { ROUND_UNLOCK, PARALLEL_TRACKS, trackOf, EVIDENCE, PRIOR_STAGES, situacaoRank, complexityOf, riskOf, REQUIREMENTS } from './content/progression.js';
-import { todayMadrid, daysBetween } from './radar/dates.js';
+import { todayMadrid, daysBetween, parseAcademicYear } from './radar/dates.js';
+import { mergeOfficialCalendar, deadlinesFromCalendar, confirmationRounds, PRIMEIRA_LISTA_REFERENCIA, DUA_OFFICIAL } from './content/dua-calendar.js';
 import { profileGrade, usesGrade, fmtNota } from '../public/js/data/grade.js';
 import { matchDegree } from '../public/js/data/degree.js';
 import { isCalendarDate } from './routes/validators.js';
@@ -64,9 +65,12 @@ export function ensureJourney(jr) {
 // Calendário oficial do procedimento (Radar), registrado em tempo de execução: { windows, events } confirmados.
 const calendarProviders = [];
 export const registerProcessCalendar = (fn) => { if (!calendarProviders.includes(fn)) calendarProviders.push(fn); };
-const calendarFor = (jr, program) => {
-  for (const fn of calendarProviders) { try { const c = fn(jr, program); if (c) return c; } catch { /* fonte indisponível */ } }
-  return { windows: [], events: [] };
+const cursoOf = (jr) => parseAcademicYear(jr?.anoAcademico)?.rotulo || null;
+// Calendário do Radar + fases oficiais já conferidas no conteúdo (content/dua-calendar.js, com fonte e data).
+export const calendarFor = (jr, program) => {
+  let cal = null;
+  for (const fn of calendarProviders) { try { const c = fn(jr, program); if (c && (c.windows.length || c.events.length)) { cal = c; break; } } catch { /* fonte indisponível */ } }
+  return mergeOfficialCalendar(cursoOf(jr), cal || { windows: [], events: [] });
 };
 
 /** Processo oficial de candidatura do mestrado desta jornada (null sem mestrado definido). */
@@ -203,7 +207,55 @@ function objectiveDone(obj, ctx, mp) {
   if (obj.tipo === 'auto') return Boolean(AUTO_RULES[obj.regra]?.(ctx));
   if (obj.tipo === 'data' || obj.tipo === 'texto' || obj.tipo === 'escolha') return Boolean(ctx.dados[obj.campo]);
   if (obj.tipo === 'situacao') return !obj.concluiQuandoNao.includes(ctx.situacao[obj.campo]);
+  if (obj.dispensadoSe) return true;
+  // Mesmo fato visto de duas missões (ex.: F.9 "comprovantes aceitos" e 5.4 "confirmar com o consulado"): marcar num lado vale no outro.
+  if (obj.espelho) {
+    const outra = ctx.missions[obj.espelho.missao];
+    if (obj.espelho.objetivo ? outra?.objetivos?.[obj.espelho.objetivo] : outra?.concluidaEm) return true;
+  }
   return Boolean(mp.objetivos?.[obj.id]);
+}
+
+// ---------- Travas de compromisso (pesquisar ≠ contratar, pagar ou emitir) ----------
+// Pesquisar e cotar pode ser adiantado; contratar seguro, emitir antecedentes e atestado, comprar passagem e pagar
+// moradia só depois da admissão (ou do visto aprovado). Quem quiser arriscar registra uma confirmação de risco na missão.
+export const GATES = {
+  admissao: {
+    ok: (ctx) => ADMITIDO.includes(ctx.situacao.adjudicacao),
+    texto: 'Só depois da admissão registrada. Antes disso, você pode pagar por algo que não vai usar, e documentos com validade curta (antecedentes, atestado) podem vencer antes do pedido do visto.',
+  },
+  visto: {
+    // Pedido feito já na Espanha (5.10): entra como turista, sem visto. A passagem e a moradia dependem da admissão e da matrícula.
+    ok: (ctx) => ctx.rota === 'espanha'
+      ? ADMITIDO.includes(ctx.situacao.adjudicacao) && ['vaga-confirmada', 'matriculado'].includes(ctx.situacao.matricula)
+      : ctx.situacao.visto === 'aprovado',
+    texto: 'Só depois do visto aprovado (no pedido feito já na Espanha: depois da admissão e da matrícula). Se o visto for negado ou atrasar, passagem e caução não reembolsáveis viram prejuízo.',
+  },
+};
+export const gateOpen = (gate, ctx, mp) => !gate || GATES[gate].ok(ctx) || Boolean(mp?.riscoAceito);
+
+// Objetivos da missão para ESTE estudante. A 3.10 vira uma confirmação por adjudicação, gerada do calendário oficial.
+export function objectivesFor(mission, ctx) {
+  if (mission.id !== '3.10') return mission.objetivos;
+  const rounds = waitlistRounds(ctx);
+  if (!rounds.length) return mission.objetivos;
+  const hoje = todayMadrid(ctx.now);
+  const fechado = ctx.situacao.matricula === 'matriculado';
+  return rounds.map((r) => ({
+    id: r.id, tipo: 'check', recorrente: true, janela: { inicio: r.inicio, fim: r.fim }, ultima: r.ultima,
+    texto: `${r.titulo}. ${r.semReserva ? 'Sem reserva nesta lista: matrícula e, se quiser as opções preferidas, confirmar a lista de espera.' : 'Matricular, reservar a vaga e/ou confirmar que continua na lista de espera.'}`,
+    // Ciclo fechado pela matrícula: as listas seguintes não pedem mais confirmação nesta missão.
+    dispensadoSe: fechado && r.inicio > hoje,
+    naoPublicada: r.inicio > hoje,
+  }));
+}
+
+// Adjudicações da fase da jornada (declarada na 3.2; sem declaração, a Fase 1 se o calendário dela existir).
+export function waitlistRounds(ctx) {
+  if (!ctx.program || ctx.processo?.flags?.naoDua) return [];
+  const cal = ctx._cal ??= calendarFor(ctx.journey, ctx.program);
+  const fase = Number(ctx.dados.faseDua) || 1;
+  return confirmationRounds(cal, fase);
 }
 
 const matches = (cond, ctx) => cond && cond.valores.includes(ctx.situacao[cond.campo]);
@@ -273,10 +325,29 @@ function applicability(mission, ctx, mp) {
 // ---------- Prazos (Deadline) ----------
 // Só existem prazos com regra oficial cadastrada ou declarados pelo estudante. Nunca inventamos datas.
 
+// Base de um prazo relativo: dado da jornada (data de entrada, data do pedido...) ou o início das aulas.
+function relativeBase(p, ctx) {
+  if (p.base === 'inicioAulas') return ctx.journey.inicioAulas ? { data: ctx.journey.inicioAulas, origem: ctx.journey.inicioAulasAproximado ? 'previsto' : 'calculado' } : null;
+  const real = ctx.dados[p.base];
+  if (real) return { data: real, origem: p.base === 'dataEntrada' ? 'oficial' : 'calculado' };
+  const previsto = p.base === 'dataEntrada' ? ctx.dados.dataChegadaPrevista : null;
+  return previsto ? { data: previsto, origem: 'previsto' } : null;
+}
+
 function deadlineFor(mission, ctx, mp) {
+  // Vários prazos possíveis (ex.: 5.8: decisão do consulado e documentação adicional): vale o próximo; todos vencidos, o último.
+  if (Array.isArray(mission.prazo)) {
+    const hoje = todayMadrid(ctx.now);
+    const all = mission.prazo.map((p) => deadlineFor({ ...mission, prazo: p }, ctx, mp)).filter(Boolean).sort((a, b) => a.data.localeCompare(b.data));
+    return all.find((d) => d.data >= hoje) || all.at(-1) || null;
+  }
   // No pedido feito na Espanha, o prazo da TIE vem da resolução (declarado pelo estudante), não da entrada.
   const p = (ctx.rota === 'espanha' && mission.prazo?.rotaEspanha) || mission.prazo;
   if (!p) return null;
+  if (p.se && !matches(p.se, ctx)) return null;
+  if (p.rota && p.rota !== ctx.rota) return null;
+  // Data informada pelo estudante num campo da jornada (ex.: prazo dado pelo consulado para documentos adicionais).
+  if (p.tipo === 'campo') return ctx.dados[p.campo] ? { data: ctx.dados[p.campo], rotulo: p.rotulo, origem: 'declarado' } : null;
   if (p.tipo === 'usuario') {
     const off = officialFor(ctx, mission.id);
     if (off) return { data: off.data, rotulo: off.titulo || p.rotulo, origem: 'oficial', fonteUrl: off.fonteUrl };
@@ -284,14 +355,12 @@ function deadlineFor(mission, ctx, mp) {
     return { data: mp.prazo, rotulo: p.rotulo, origem: 'declarado' };
   }
   if (p.tipo === 'relativo') {
-    const real = ctx.dados[p.base];
-    const previsto = p.base === 'dataEntrada' ? ctx.dados.dataChegadaPrevista : null;
-    const base = real || previsto;
-    if (!base) return null;
+    const b = relativeBase(p, ctx);
+    if (!b) return null;
     const date = p.meses
-      ? addCalendarMonths(base, p.meses)
-      : new Date(new Date(`${base}T12:00:00Z`).getTime() + p.dias * DAY).toISOString().slice(0, 10);
-    return { data: date, rotulo: p.rotulo, origem: real ? 'oficial' : 'previsto', fonte: p.fonte };
+      ? addCalendarMonths(b.data, p.meses)
+      : new Date(new Date(`${b.data}T12:00:00Z`).getTime() + p.dias * DAY).toISOString().slice(0, 10);
+    return { data: date, rotulo: p.rotulo, origem: b.origem, fonte: p.fonte, regra: p.regra || null };
   }
   return null;
 }
@@ -299,8 +368,17 @@ function deadlineFor(mission, ctx, mp) {
 // Prazos oficiais confirmados por fontes externas (ex.: Radar) — registrados em tempo de execução.
 const officialProviders = [];
 export const registerOfficialDeadlines = (fn) => { if (!officialProviders.includes(fn)) officialProviders.push(fn); };
+export function journeyOfficialDeadlines(ctx) {
+  if (ctx._official) return ctx._official;
+  let list = officialProviders.flatMap((fn) => { try { return fn(ctx.user, ctx.now) || []; } catch { return []; } }).filter((d) => d.journeyId === ctx.journey.id);
+  // Sem prazos do Radar para esta jornada (programa fora do Radar, Radar sem o ano): usa o calendário oficial do conteúdo.
+  if (!list.length && ctx.program) list = deadlinesFromCalendar(ctx.journey, calendarFor(ctx.journey, ctx.program), todayMadrid(ctx.now), sourceById('O40')?.url);
+  // Mestrado fora do DUA (procedimento próprio): o calendário do DUA não vale para ele.
+  if (ctx.program && ctx.processo?.flags?.naoDua) list = [];
+  return (ctx._official = list);
+}
 function officialFor(ctx, missionId) {
-  ctx._official ??= officialProviders.flatMap((fn) => { try { return fn(ctx.user, ctx.now) || []; } catch { return []; } }).filter((d) => d.journeyId === ctx.journey.id);
+  journeyOfficialDeadlines(ctx);
   // Vários prazos para a mesma missão (ex.: uma confirmação por lista): vale o próximo; todos vencidos, o último.
   const lista = ctx._official.filter((d) => d.missaoId === missionId);
   const hoje = todayMadrid(ctx.now);
@@ -311,6 +389,99 @@ function officialFor(ctx, missionId) {
 // 0 = o prazo é hoje, negativo = já venceu. Igual ao Radar.
 const daysUntil = (iso, now) => daysBetween(todayMadrid(now), iso);
 const fmtDate = (iso) => iso.split('-').reverse().join('/');
+
+// ---------- Validade dos documentos perecíveis (antecedentes, atestado, extratos) ----------
+// Validade digitada na Carteira vale; sem ela, a data de emissão + 90 dias, que é a REFERÊNCIA que a Carteira já usa para
+// documentos que dependem de emissão recente (não é regra oficial: o prazo aceito é o do consulado). Documento vencido
+// antes da cita reabre a missão que o preparou, enquanto o pedido (5.7 ou 7.11) não foi feito.
+export const RECENCIA_REFERENCIA_DIAS = 90;
+const addDays = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * DAY).toISOString().slice(0, 10);
+export function docExpiry(ctx, docId) {
+  const rec = ctx.user.docRecords?.[docId] || {};
+  if (rec.validade) return { data: rec.validade, origem: 'validade' };
+  if (rec.emitidoEm) return { data: addDays(rec.emitidoEm, RECENCIA_REFERENCIA_DIAS), origem: 'referencia' };
+  return null;
+}
+function validityAlerts(mission, ctx, cache) {
+  if (!mission.validadeDocs) return { vencidos: [], alertas: [] };
+  const pedido = missionById(ctx.rota === 'espanha' ? '7.11' : '5.7');
+  if (ctx.missions[pedido.id]?.concluidaEm) return { vencidos: [], alertas: [] };
+  const hoje = todayMadrid(ctx.now);
+  const cita = ctx.dados.dataCitaConsular && ctx.dados.dataCitaConsular > hoje ? ctx.dados.dataCitaConsular : null;
+  const ref = cita || hoje;
+  const vencidos = [];
+  const alertas = [];
+  for (const id of mission.validadeDocs) {
+    const exp = docExpiry(ctx, id);
+    if (!exp) continue;
+    const nome = DOCUMENTS.find((d) => d.id === id)?.nome || id;
+    const regra = exp.origem === 'referencia' ? ` (referência de ${RECENCIA_REFERENCIA_DIAS} dias a partir da emissão; confirme no consulado o prazo aceito)` : '';
+    if (exp.data < ref) {
+      vencidos.push(id);
+      alertas.push({ tipo: 'validade', texto: `${nome}: ${exp.data < hoje ? 'passou da validade útil' : 'vai passar da validade útil antes da sua cita'} em ${fmtDate(exp.data)}${regra}. Emita de novo e atualize a data na Carteira de documentos.` });
+    } else if (daysBetween(ref, exp.data) <= 30) {
+      alertas.push({ tipo: 'validade', texto: `${nome}: a validade útil termina em ${fmtDate(exp.data)}${regra}. Planeje a cita antes disso.` });
+    }
+  }
+  return { vencidos, alertas };
+}
+
+// ---------- Risco do prazo do visto × fase do DUA ----------
+// Regra oficial (O6; O41): pedir o visto com pelo menos 2 meses de antecedência do início dos estudos; o consulado
+// decide em até 1 mês; o visto é retirado em até 2 meses da notificação. Compara o limite do pedido com a data da
+// 1ª lista da fase escolhida: sem admissão não há como pedir o visto.
+export function visaRisk(ctx) {
+  const fase = Number(ctx.dados.faseDua) || null;
+  if (!fase || !ctx.program || ctx.processo?.flags?.naoDua) return null;
+  const inicio = ctx.journey.inicioAulas;
+  if (!inicio) {
+    return fase === 1 ? null : { nivel: 'alto', fase, texto: `As Fases 2 e 3 terminam perto do início das aulas e o visto precisa ser pedido pelo menos 2 meses antes delas. Informe o início das aulas na jornada para a Estuvia calcular se há tempo.` };
+  }
+  const limite = addCalendarMonths(inicio, -2);
+  const cal = ctx._cal ??= calendarFor(ctx.journey, ctx.program);
+  const lista = cal.events.filter((e) => Number(e.fase) === fase && e.tipo === 'adjudicacao').sort((a, b) => a.ordem - b.ordem)[0];
+  let primeira = lista?.inicio || lista?.fim || null;
+  let oficial = Boolean(primeira);
+  if (!primeira && PRIMEIRA_LISTA_REFERENCIA[fase]) {
+    // Fase ainda não publicada: estima pela data do ciclo de referência, deslocada para o ano da jornada. Sempre rotulada.
+    const ano = parseAcademicYear(ctx.journey.anoAcademico)?.inicio || null;
+    const ref = PRIMEIRA_LISTA_REFERENCIA[fase];
+    primeira = ano ? `${ano + Number(ref.slice(0, 4)) - 2026}${ref.slice(4)}` : null;
+    oficial = false;
+  }
+  if (!primeira) return null;
+  const origem = oficial ? `calendário oficial (${fmtDate(primeira)})` : `estimativa pela data do ciclo ${PRIMEIRA_LISTA_REFERENCIA.ciclo} (${fmtDate(primeira)}), porque as datas desta fase ainda não foram publicadas`;
+  const datas = { inicioAulas: inicio, limitePedido: limite, primeiraLista: primeira, primeiraListaOficial: oficial };
+  const caminho = ctx.rota === 'espanha' ? 'O pedido feito já na Espanha também deve ser apresentado pelo menos 2 meses antes do início dos estudos, salvo causa justificada (O6).' : 'Depois de pedir, o consulado tem até 1 mês para decidir e você até 2 meses para retirar o visto (O6).';
+  if (primeira > limite) {
+    return { nivel: 'inviavel', fase, ...datas, texto: `Risco de inviabilidade: na Fase ${fase}, a 1ª lista sai em ${fmtDate(primeira)} (${origem}), depois do limite para pedir o visto, ${fmtDate(limite)} (2 meses antes das aulas em ${fmtDate(inicio)}). Sem admissão não há pedido de visto. ${caminho} Fale com o consulado e com a universidade antes de contar com esta fase, ou considere a Fase 1.` };
+  }
+  if (daysBetween(primeira, limite) < 30) {
+    return { nivel: 'alto', fase, ...datas, texto: `Risco alto: na Fase ${fase}, entre a 1ª lista (${fmtDate(primeira)}, ${origem}) e o limite para pedir o visto (${fmtDate(limite)}, 2 meses antes das aulas em ${fmtDate(inicio)}) há só ${daysBetween(primeira, limite)} dia(s) para matrícula, carta de admissão, comprovantes e cita no consulado. ${caminho}` };
+  }
+  return null;
+}
+
+// ---------- Idioma não confirmado: risco com prazo, nunca dispensa silenciosa ----------
+export function languageRisk(ctx) {
+  const req = ctx.program?.idioma;
+  if (!ctx.program || !req || req.status === 'nao-requerido') return null;
+  const temCert = AUTO_RULES.certificadoAtende(ctx);
+  const incerto = req.status === 'verificar' || (req.status === 'requerido' && !req.certificado);
+  if (temCert || (!incerto && req.status !== 'requerido')) return null;
+  const fase = Number(ctx.dados.faseDua) || 1;
+  const cal = ctx._cal ??= calendarFor(ctx.journey, ctx.program);
+  const fim = cal.windows.find((w) => Number(w.fase) === fase)?.encerramento || null;
+  const resultado = ctx.dados.dataResultadoIdioma || null;
+  const base = req.status === 'requerido' && req.certificado
+    ? `O seu mestrado exige espanhol ${req.nivel || ''} com certificado e você ainda não declarou um certificado nesse nível.`
+    : `A ficha do seu mestrado não confirma como comprovar o espanhol${req.nivel ? ` (${req.nivel})` : ''}. Se a coordenação exigir DELE ou SIELE, sem certificado a candidatura pode não valer.`;
+  let texto = `${base} Registre a data do exame e a do resultado na Missão 2.5.`;
+  let nivel = 'medio';
+  if (fim && resultado && resultado > fim) { nivel = 'alto'; texto = `${base} O resultado do exame (${fmtDate(resultado)}) sai depois do fim da candidatura da Fase ${fase} (${fmtDate(fim)}): nesta fase a candidatura pode ser inviável.`; }
+  else if (fim && !resultado) texto += ` A candidatura da Fase ${fase} termina em ${fmtDate(fim)}.`;
+  return { nivel, texto, fimCandidatura: fim, dataResultado: resultado };
+}
 
 // ---------- Desbloqueio de rodadas (RoundUnlockRule) ----------
 // Avaliado no servidor a partir de fatos persistidos. Uma rodada já registrada como desbloqueada
@@ -354,11 +525,28 @@ export function missionState(mission, ctx, cache = new Map()) {
   if (cache.has(mission.id)) return cache.get(mission.id);
   const mp = ctx.missions[mission.id] || {};
   const app = applicability(mission, ctx, mp);
-  const objetivos = mission.objetivos.map((o) => ({ id: o.id, feito: objectiveDone(o, ctx, mp) }));
-  const feitos = objetivos.filter((o) => o.feito).length;
-  const total = objetivos.length;
+  const defs = objectivesFor(mission, ctx);
+  const objetivos = defs.map((o) => ({ id: o.id, feito: objectiveDone(o, ctx, mp), opcional: Boolean(o.opcional), bloqueado: o.gate && !gateOpen(o.gate, ctx, mp) ? GATES[o.gate].texto : null }));
+  // Objetivos opcionais (ex.: datas do exame de idioma) aparecem, mas não contam para concluir.
+  const exigidos = objetivos.filter((o) => !o.opcional);
+  const feitos = exigidos.filter((o) => o.feito).length;
+  const total = exigidos.length;
   const alertas = [];
   if (app.atencao) alertas.push({ tipo: 'requisito', texto: app.atencao });
+  // Fase do DUA × prazo do visto, idioma sem certificado e plano financeiro aberto: alertas fortes, não bloqueios.
+  if (mission.alertaVisto && app.aplicavel) { const r = visaRisk(ctx); if (r) alertas.push({ tipo: 'visto-prazo', nivel: r.nivel, texto: r.texto }); }
+  if (mission.alertaIdioma && app.aplicavel) { const r = languageRisk(ctx); if (r) alertas.push({ tipo: 'idioma', nivel: r.nivel, texto: r.texto }); }
+  if (mission.alertaFinanceiro && app.aplicavel && !RESOLVED.has(missionState(missionById(mission.alertaFinanceiro), ctx, cache).status)) {
+    alertas.push({ tipo: 'financeiro', texto: 'A revisão da viabilidade financeira (F.10) ainda não está concluída. Ela não impede o pedido, mas o consulado exige os meios econômicos: confira os comprovantes antes da cita. Bolsa pendente ou apoio familiar podem ser registrados como estão, sem forçar o simulador.' });
+  }
+  for (const o of defs.filter((x) => x.recorrente)) {
+    const feito = objetivos.find((x) => x.id === o.id)?.feito;
+    const hoje = todayMadrid(ctx.now);
+    if (!feito && o.janela.fim < hoje) alertas.push({ tipo: 'janela-perdida', texto: `Você não registrou a ação da lista com prazo até ${fmtDate(o.janela.fim)}. Se não agiu no DUA dentro do prazo, perdeu o direito nesta fase (O1 art. 6; O2 art. 14.7): confira a sua situação no portal.` });
+  }
+  if (objetivos.some((o) => o.bloqueado && o.feito)) alertas.push({ tipo: 'risco', texto: 'Você registrou um passo de compromisso (contratar, emitir, comprar ou pagar) antes da condição recomendada. Confira o risco descrito na missão.' });
+  const validade = validityAlerts(mission, ctx, cache);
+  alertas.push(...validade.alertas);
   if (matches(mission.atencaoSe, ctx)) alertas.push({ tipo: 'externo', texto: mission.atencaoSe.texto });
   // Alertas do processo oficial deste mestrado (canal não confirmado, fase sem oferta, ficha não coletada).
   for (const k of mission.alertasProcesso || []) {
@@ -379,8 +567,15 @@ export function missionState(mission, ctx, cache = new Map()) {
   const externo = mission.requer && !matches(mission.requer, ctx) ? mission.requer.rotulo : null;
   if (externo) bloqueadaPor.push({ id: null, label: null, titulo: externo, externo: true });
 
+  // Documento perecível vencido antes do pedido: a missão volta a pedir ação (a conclusão fica guardada).
+  const reabertaPorValidade = Boolean(mp.concluidaEm && validade.vencidos.length);
+  // Missão concluída cuja dependência foi reaberta: continua concluída, mas sinaliza a incoerência.
+  const incoerencia = mp.concluidaEm && !reabertaPorValidade ? deps.filter((d) => ['disponivel', 'em-andamento', 'atencao', 'aguardando'].includes(d.status)).map((d) => ({ id: d.id, label: d.label, titulo: d.titulo })) : [];
+  if (incoerencia.length) alertas.push({ tipo: 'incoerencia', texto: `Concluída, mas ${incoerencia.map((d) => `a Missão ${d.label}`).join(' e ')} foi reaberta. Confira se esta missão continua valendo.` });
+
   let status;
   if (!app.aplicavel) status = 'nao-aplicavel';
+  else if (reabertaPorValidade) status = 'atencao';
   else if (mp.concluidaEm) status = 'concluida';
   else if (mission.opcional && mp.ignorada) status = 'ignorada';
   else if (bloqueadaPor.length) status = 'bloqueada';
@@ -403,7 +598,7 @@ export function missionState(mission, ctx, cache = new Map()) {
     rodada: mission.rodada,
     titulo: mission.titulo,
     status,
-    statusLabel: status === 'concluida' && mp.requisitoAtendido ? 'Requisito já atendido' : status === 'concluida' && mp.automatica ? 'Concluída com seus dados' : status === 'concluida' && mp.declarada ? 'Feita antes da Estuvia' : STATUS[status],
+    statusLabel: reabertaPorValidade ? 'Documento vencido: refazer' : status === 'concluida' && incoerencia.length ? 'Concluída, revisar' : status === 'concluida' && mp.requisitoAtendido ? 'Requisito já atendido' : status === 'concluida' && mp.automatica ? 'Concluída com seus dados' : status === 'concluida' && mp.declarada ? 'Feita antes da Estuvia' : STATUS[status],
     codigo: STATUS_CODE[status],
     // Origem da conclusão: feita na plataforma, declarada como anterior ou requisito que o estudante já atendia.
     conclusao: status !== 'concluida' ? null : mp.requisitoAtendido ? 'requisito-atendido' : mp.declarada ? 'declarada' : mp.automatica ? 'automatica' : 'plataforma',
@@ -428,7 +623,10 @@ export function missionState(mission, ctx, cache = new Map()) {
     concluidaEm: mp.concluidaEm || null,
     aguardando: status === 'aguardando',
     aguardandoAuto: !mp.aguardando && matches(mission.aguardandoSe, ctx),
-    podeConcluir: ['disponivel', 'em-andamento', 'atencao', 'aguardando'].includes(status) && feitos === total,
+    podeConcluir: !reabertaPorValidade && ['disponivel', 'em-andamento', 'atencao', 'aguardando'].includes(status) && feitos === total,
+    reabertaPorValidade,
+    incoerencia,
+    riscoAceito: mp.riscoAceito || null,
     _objetivos: objetivos,
   };
   cache.set(mission.id, state);
@@ -532,6 +730,11 @@ export function computeJourney(user, jr, now = new Date()) {
     proximaMissao: recommend(all),
     prazos,
     marcos,
+    // Riscos que valem para a jornada inteira (mostrados no topo, não só dentro da missão).
+    alertaVisto: visaRisk(ctx),
+    alertaIdioma: languageRisk(ctx),
+    // Aviso permanente: o que está só declarado pelo estudante (admissão, matrícula, visto e missões "feitas antes").
+    declaracoes: { fatos: declaredFacts(jr), missoesDeclaradas: all.filter((m) => m.conclusao === 'declarada').length },
     financas: { planejado: fin.orcamento, exigenciaVisto: fin.exigenciaVisto, disponivel: fin.confirmados, diferenca: fin.confirmados - Math.max(fin.orcamento, fin.exigenciaVisto), deficit: fin.deficit, viavel: fin.viavel, informouRecursos: fin.informouRecursos, moeda: 'EUR', tipo: 'estimativa' },
     rodadas: rounds,
   };
@@ -727,6 +930,10 @@ const ERROS_POR_TIPO = {
   geral: ['Marcar como feito sem ter concluído no canal oficial.', 'Não guardar comprovantes.'],
 };
 
+// Textos com {deProvincia}: "de Granada", "de Sevilla"... pela universidade desta jornada (não presumir Granada
+// para as 10 universidades). Sem universidade definida, fica genérico.
+export const localize = (t, ctx) => (typeof t === 'string' ? t.replace(/\{deProvincia\}/g, ctx.university?.cidade ? `de ${ctx.university.cidade}` : 'da província onde você vai estudar') : t);
+
 // ---------- Detalhe de uma missão (para a tela de execução) ----------
 
 export function missionDetail(user, jr, id, now = new Date()) {
@@ -784,6 +991,7 @@ export function missionDetail(user, jr, id, now = new Date()) {
   return {
     ...pub,
     definicao: {
+      riscoAntecipar: def.riscoAntecipar || null,
       id: def.id,
       label: missionLabel(def.id),
       rodada: def.rodada,
@@ -791,10 +999,10 @@ export function missionDetail(user, jr, id, now = new Date()) {
       rodadaSigla: round?.sigla || null,
       rodadaBanner: round ? roundBanner(round, ctx) : undefined,
       titulo: def.titulo,
-      resumo: def.resumo,
+      resumo: localize(def.resumo, ctx),
       objetivo: def.objetivo,
-      porque: def.porque,
-      comoExecutar: def.comoExecutar || [],
+      porque: localize(def.porque, ctx),
+      comoExecutar: (def.comoExecutar || []).map((p) => ({ ...p, titulo: localize(p.titulo, ctx), texto: localize(p.texto, ctx) })),
       criterio: def.criterio,
       prioridadeBase: def.prioridade,
       tempoEstimado: def.tempoEstimado,
@@ -809,11 +1017,17 @@ export function missionDetail(user, jr, id, now = new Date()) {
       dependencias: (def.dependencias || []).map((d) => ({ id: d, label: missionLabel(d), titulo: missionById(d)?.titulo })),
       requer: def.requer ? { ...def.requer } : null,
     },
-    objetivos: def.objetivos.map((o, i) => ({
+    objetivos: objectivesFor(def, ctx).map((o, i) => ({
       id: o.id,
       texto: o.texto,
       tipo: o.tipo || 'check',
       feito: _objetivos[i].feito,
+      opcional: Boolean(o.opcional),
+      // Passo de compromisso ainda travado (contratar, emitir, comprar, pagar): o texto diz por quê.
+      bloqueado: _objetivos[i].bloqueado,
+      janela: o.janela || null,
+      naoPublicada: Boolean(o.naoPublicada),
+      exigeEvidencia: o.tipo === 'situacao' ? EVIDENCIA_SITUACAO[o.campo] || null : null,
       valor: o.tipo === 'situacao' ? ctx.situacao[o.campo] : o.campo ? ctx.dados[o.campo] || '' : null,
       opcoes: o.tipo === 'situacao' ? SITUACAO[o.campo] : o.tipo === 'escolha' ? o.opcoes : null,
       acao: o.tipo === 'auto' && AUTO_ROUTE[o.regra] ? { rota: AUTO_ROUTE[o.regra][0], rotulo: AUTO_ROUTE[o.regra][1] } : null,
@@ -844,7 +1058,31 @@ export function missionDetail(user, jr, id, now = new Date()) {
 // ---------- Mutações (validadas aqui, persistidas pela rota) ----------
 
 export class JourneyError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  // extra: dados para a interface (ex.: 428 com { confirmacao: { tipo, texto, rotulo } } pede confirmação ou evidência).
+  constructor(status, message, extra = null) { super(message); this.status = status; this.extra = extra; }
+}
+
+// ---------- Transições críticas: admissão, matrícula paga e visto aprovado ----------
+// Abrem rodadas inteiras (matrícula, visto, mudança). A plataforma não consulta os sistemas oficiais, então a API exige
+// confirmação explícita e uma REFERÊNCIA escrita pelo estudante (nunca o arquivo: o upload está desligado no piloto).
+export const EVIDENCIA_SITUACAO = {
+  adjudicacao: { valores: ADMITIDO, rotulo: 'Referência da admissão: lista do DUA (data), número da solicitação ou e-mail da universidade' },
+  matricula: { valores: ['vaga-confirmada', 'matriculado'], rotulo: 'Referência da matrícula paga: número da carta de pago ou recibo, valor e data' },
+  visto: { valores: ['aprovado'], rotulo: 'Referência do visto aprovado: data da notificação, consulado e número da etiqueta do visto' },
+};
+const MIN_EVIDENCIA = 6;
+/** @param {string} campo @param {string} valor @param {{ confirmo?: boolean, evidencia?: string }} [prova] */
+export function requireEvidence(campo, valor, { confirmo, evidencia } = {}) {
+  const regra = EVIDENCIA_SITUACAO[campo];
+  if (!regra?.valores.includes(valor)) return null;
+  const ref = String(evidencia || '').trim().slice(0, 200);
+  if (confirmo !== true || ref.length < MIN_EVIDENCIA) {
+    const rot = SITUACAO[campo].find(([v]) => v === valor)?.[1] || valor;
+    throw new JourneyError(428, `Para registrar "${rot}", confirme e escreva a referência (${regra.rotulo}).`, {
+      confirmacao: { tipo: 'evidencia', campo, valor, rotulo: regra.rotulo, texto: `"${rot}" libera as próximas rodadas. A Estuvia não confirma isso com a universidade nem com o consulado: fica registrado como declarado por você, com a referência que você escrever. Não envie o arquivo, ele fica com você.` },
+    });
+  }
+  return ref;
 }
 
 function editable(user, jr, id) {
@@ -857,7 +1095,7 @@ function editable(user, jr, id) {
 // Decisões externas são DECLARADAS pelo estudante (a plataforma não consulta os sistemas oficiais).
 // Coerência mínima: matrícula e visto só avançam depois de uma admissão registrada (voltar ao
 // estado inicial é sempre permitido, para corrigir um engano). O registro guarda a origem e a data.
-export function setSituacao(jr, campo, valor, now = new Date()) {
+export function setSituacao(jr, campo, valor, now = new Date(), prova = null) {
   if (!SITUACAO[campo]) throw new JourneyError(400, 'Situação desconhecida.');
   if (!SITUACAO[campo].some(([v]) => v === valor)) throw new JourneyError(400, 'Valor de situação inválido.');
   ensureJourney(jr);
@@ -872,12 +1110,50 @@ export function setSituacao(jr, campo, valor, now = new Date()) {
   if (campo === 'matricula' && valor === 'reservada' && jr.situacao.adjudicacao !== 'admitido-outra-opcao') {
     throw new JourneyError(409, 'A reserva serve para quem foi admitido em outra opção e quer continuar nas listas de maior preferência. Na 1ª preferência, a ação é a matrícula.');
   }
+  // Pela API (prova presente) as transições críticas exigem confirmação e referência; repetir o mesmo valor não pede de novo.
+  const evidencia = prova && jr.situacao[campo] !== valor ? requireEvidence(campo, valor, prova) : null;
   jr.situacao[campo] = valor;
-  recordSituacao(jr, campo, valor, 'declarado', now);
+  recordSituacao(jr, campo, valor, 'declarado', now, evidencia);
 }
 
-function recordSituacao(jr, campo, valor, origem, now) {
-  jr.situacaoRegistro = { ...(jr.situacaoRegistro || {}), [campo]: { valor, origem, em: now.toISOString() } };
+function recordSituacao(jr, campo, valor, origem, now, evidencia = null) {
+  jr.situacaoRegistro = { ...(jr.situacaoRegistro || {}), [campo]: { valor, origem, em: now.toISOString(), ...(evidencia ? { evidencia } : {}) } };
+}
+
+// Fatos críticos que estão só declarados (sem referência): a jornada mostra um aviso permanente enquanto for assim.
+export function declaredFacts(jr) {
+  const out = [];
+  for (const [campo, regra] of Object.entries(EVIDENCIA_SITUACAO)) {
+    const valor = jr.situacao?.[campo];
+    if (!regra.valores.includes(valor)) continue;
+    const reg = jr.situacaoRegistro?.[campo] || {};
+    out.push({ campo, valor, rotulo: SITUACAO[campo].find(([v]) => v === valor)?.[1], evidencia: reg.evidencia || null, em: reg.em || null, origem: reg.origem || 'declarado' });
+  }
+  return out;
+}
+
+// Rota do pedido de autorização (5.10): mudar de caminho muda prazos e documentos. Antes de ativar, a API mostra o
+// resumo de riscos com as datas calculadas e pede confirmação; depois da entrada na Espanha, só com o motivo da revisão.
+function confirmRoute(ctx, v, { confirmo, evidencia }) {
+  const atual = ctx.dados.rotaVisto || null;
+  if (!v || v === atual) return;
+  const inicio = ctx.journey.inicioAulas || null;
+  const limite = inicio ? addCalendarMonths(inicio, -2) : null;
+  const entrada = ctx.dados.dataEntrada || ctx.dados.dataChegadaPrevista || null;
+  const prazoEsp = entrada ? addDays(entrada, 28) : null;
+  const doisMeses = limite ? ` Pela regra geral, pelo menos 2 meses antes do início dos estudos: até ${fmtDate(limite)} (aulas em ${fmtDate(inicio)}).` : ' Informe o início das aulas na jornada para ver as datas calculadas.';
+  const resumo = v === 'espanha'
+    ? `Pedir já na Espanha: você entra como turista e pede a autorização na Oficina de Extranjería ${localize('{deProvincia}', ctx)} ou pela sede eletrônica (Mercurio). ${prazoEsp ? `Com a entrada em ${fmtDate(entrada)}, apresente o pedido até ${fmtDate(prazoEsp)} (estimativa conservadora: 28 dias depois da entrada).` : 'Apresente o pedido nos primeiros 30 dias depois da entrada.'}${doisMeses} Se perder o prazo ou o pedido for negado, terá de sair da Espanha ao fim da estadia de turista. Sem resposta em 2 meses, o pedido é considerado negado (O6).`
+    : `Pedir no consulado: ${limite ? `peça o visto até ${fmtDate(limite)} (2 meses antes das aulas em ${fmtDate(inicio)}).` : 'peça o visto pelo menos 2 meses antes do início das aulas.'} O consulado decide em até 1 mês e você tem até 2 meses para retirar o visto. O atestado médico é exigido (O6).`;
+  if (ctx.dados.dataEntrada) {
+    const motivo = String(evidencia || '').trim().slice(0, 200);
+    if (confirmo !== true || motivo.length < MIN_EVIDENCIA) {
+      throw new JourneyError(428, 'Você já registrou a entrada na Espanha: trocar o caminho do pedido exige uma revisão explícita.', { confirmacao: { tipo: 'evidencia', rotulo: 'Motivo da revisão: o que mudou e com quem você confirmou (Oficina de Extranjería, consulado)', texto: `Você já está na Espanha desde ${fmtDate(ctx.dados.dataEntrada)}. ${resumo}` } });
+    }
+    ctx.journey.dados.rotaRevisao = { de: atual || 'consulado', para: v, motivo, em: new Date().toISOString() };
+    return;
+  }
+  if (confirmo !== true) throw new JourneyError(428, 'Confirme o caminho do pedido depois de ler os riscos e as datas.', { confirmacao: { tipo: 'confirmar', texto: resumo } });
 }
 
 /**
@@ -885,18 +1161,27 @@ function recordSituacao(jr, campo, valor, origem, now) {
  * @param {any} jr
  * @param {string} missionId
  * @param {string} objId
- * @param {{ feito?: boolean, valor?: any }} mudanca
+ * @param {{ feito?: boolean, valor?: any, confirmo?: boolean, evidencia?: string }} mudanca
+ * @param {{ exigirProva?: boolean, now?: Date }} [opts] pela API: transições críticas e a troca da rota 5.10 pedem confirmação
  */
-export function setObjective(user, jr, missionId, objId, { feito, valor }) {
+export function setObjective(user, jr, missionId, objId, { feito, valor, confirmo, evidencia }, { exigirProva = false, now = new Date() } = {}) {
   const { def, state } = editable(user, jr, missionId);
-  const obj = def.objetivos.find((o) => o.id === objId);
+  const ctx = buildContext(user, jr, now);
+  const obj = objectivesFor(def, ctx).find((o) => o.id === objId);
   if (!obj) throw new JourneyError(404, 'Objetivo não encontrado.');
   if (state.status === 'nao-aplicavel') throw new JourneyError(409, 'Esta missão não se aplica ao seu perfil.');
   if (state.status === 'concluida') throw new JourneyError(409, 'Missão concluída. Reabra-a para editar.');
   // Situações externas podem ser registradas mesmo com dependência pendente (a decisão aconteceu).
-  if (obj.tipo === 'situacao') return setSituacao(jr, obj.campo, valor);
+  if (obj.tipo === 'situacao') return setSituacao(jr, obj.campo, valor, new Date(), exigirProva ? { confirmo, evidencia } : null);
   if (state.status === 'bloqueada') throw new JourneyError(409, 'Esta missão está bloqueada. Conclua as dependências primeiro.');
   if (obj.tipo === 'auto') throw new JourneyError(400, 'Este objetivo é verificado automaticamente pela plataforma.');
+  // Pesquisar ≠ contratar: o passo de compromisso só abre depois da condição (ou com o risco aceito na missão).
+  if (obj.gate && (feito || valor) && !gateOpen(obj.gate, ctx, ctx.missions[missionId])) {
+    throw new JourneyError(409, `${GATES[obj.gate].texto} Se quiser adiantar mesmo assim, use "Quero adiantar mesmo assim" na missão e confirme o risco.`);
+  }
+  if (obj.recorrente && feito && obj.naoPublicada) throw new JourneyError(409, `Esta lista ainda não foi publicada: o prazo para agir começa em ${fmtDate(obj.janela.inicio)}.`);
+  if (obj.tipo === 'escolha' && valor && !obj.opcoes.some(([k]) => k === String(valor))) throw new JourneyError(400, 'Opção inválida.');
+  if (obj.campo === 'rotaVisto' && exigirProva) confirmRoute(ctx, String(valor || ''), { confirmo, evidencia });
 
   const journey = ensureJourney(jr);
   const mp = (journey.missions[missionId] ??= { objetivos: {} });
@@ -1017,10 +1302,21 @@ const mp_ = (jr, id) => (ensureJourney(jr).missions[id] ??= { objetivos: {} });
  * @param {any} user
  * @param {any} jr
  * @param {string} missionId
- * @param {{ aguardando?: boolean, naoAplicavel?: boolean, prazo?: string|null, nota?: string, execucao?: string|null, ignorada?: boolean }} flags
+ * @param {{ aguardando?: boolean, naoAplicavel?: boolean, prazo?: string|null, nota?: string, execucao?: string|null, ignorada?: boolean, aceitarRisco?: boolean, confirmo?: boolean, evidencia?: string }} flags
  */
-export function setMissionFlags(user, jr, missionId, { aguardando, naoAplicavel, prazo, nota, execucao, ignorada }) {
+export function setMissionFlags(user, jr, missionId, { aguardando, naoAplicavel, prazo, nota, execucao, ignorada, aceitarRisco, confirmo, evidencia }) {
   const { def, state } = editable(user, jr, missionId);
+  // "Quero adiantar mesmo assim": confirmação de risco explícita, registrada com o texto que o estudante leu.
+  if (aceitarRisco !== undefined) {
+    if (!def.riscoAntecipar) throw new JourneyError(400, 'Esta missão não tem passos de compromisso para adiantar.');
+    if (state.status === 'bloqueada') throw new JourneyError(409, 'Esta missão ainda está bloqueada. Conclua os pré-requisitos primeiro.');
+    const mpr = mp_(jr, missionId);
+    if (!aceitarRisco) delete mpr.riscoAceito;
+    else {
+      if (confirmo !== true) throw new JourneyError(428, 'Leia e confirme o risco antes de adiantar.', { confirmacao: { tipo: 'confirmar', texto: def.riscoAntecipar } });
+      mpr.riscoAceito = { em: new Date().toISOString(), texto: def.riscoAntecipar };
+    }
+  }
   // Missão bloqueada: o conteúdo ainda não foi liberado, então nada pode ser registrado nela.
   if (state.status === 'bloqueada') throw new JourneyError(409, 'Esta missão ainda está bloqueada. Conclua os pré-requisitos primeiro.');
   if (ignorada !== undefined) {
@@ -1036,6 +1332,15 @@ export function setMissionFlags(user, jr, missionId, { aguardando, naoAplicavel,
   }
   if (naoAplicavel !== undefined) {
     if (!def.condicional && !def.opcional && !state.dispensavel) throw new JourneyError(400, 'Esta missão é necessária para o seu perfil.');
+    // Idioma não confirmado na ficha (2.5): dispensar só com a referência de quem confirmou. Nunca em silêncio.
+    if (naoAplicavel && state.dispensavel) {
+      const ref = String(evidencia || '').trim().slice(0, 200);
+      if (confirmo !== true || ref.length < MIN_EVIDENCIA) {
+        throw new JourneyError(428, 'Para dispensar o certificado, escreva quem confirmou e quando.', { confirmacao: { tipo: 'evidencia', rotulo: 'Quem confirmou que o certificado não é exigido (coordenação, e-mail, data)', texto: 'Se o mestrado exigir certificado de espanhol (DELE ou SIELE) e você não tiver, a candidatura pode não valer. Dispense só com a confirmação da coordenação por escrito: ela fica registrada aqui como declarada por você.' } });
+      }
+      mp.dispensaRef = ref;
+    }
+    if (!naoAplicavel) delete mp.dispensaRef;
     mp.naoAplicavel = Boolean(naoAplicavel);
     if (mp.naoAplicavel) mp.aguardando = false;
   }
@@ -1135,15 +1440,25 @@ function validEntry(dataEntrada, now) {
  * @param {any} user
  * @param {any} jr
  * @param {string} etapa
- * @param {{ dataEntrada?: string, confirmo?: boolean }} [opts]
+ * @param {{ dataEntrada?: string, confirmo?: boolean, evidencia?: string, exigirProva?: boolean }} [opts]
  * @param {Date} [now]
  */
-export function declarePriorProgress(user, jr, etapa, { dataEntrada, confirmo } = {}, now = new Date()) {
+export function declarePriorProgress(user, jr, etapa, { dataEntrada, confirmo, evidencia, exigirProva = false } = {}, now = new Date()) {
   if (!confirmo) throw new JourneyError(400, 'Confirme que estas etapas já foram realizadas.');
   const idx = PRIOR_STAGES.findIndex((s) => s.id === etapa);
   if (idx < 0) throw new JourneyError(400, 'Etapa desconhecida.');
   const stages = PRIOR_STAGES.slice(0, idx + 1);
   if (stages.some((s) => s.exigeDataEntrada)) validEntry(dataEntrada, now);
+  // Admissão, matrícula e visto declarados de uma vez abrem várias rodadas: pela API, pedem a referência escrita.
+  const criticos = stages.flatMap((st) => Object.entries(st.situacao || {})).filter(([c, v]) => EVIDENCIA_SITUACAO[c]?.valores.includes(v) && jr.situacao?.[c] !== v);
+  let ref = null;
+  if (exigirProva && criticos.length) {
+    ref = String(evidencia || '').trim().slice(0, 200);
+    if (ref.length < MIN_EVIDENCIA) {
+      const nomes = criticos.map(([c, v]) => SITUACAO[c].find(([x]) => x === v)?.[1]).join(', ');
+      throw new JourneyError(428, `Para declarar ${nomes}, escreva as referências.`, { confirmacao: { tipo: 'evidencia', rotulo: criticos.map(([c]) => EVIDENCIA_SITUACAO[c].rotulo).join(' · '), texto: `Você vai declarar: ${nomes}. Isso libera as rodadas seguintes sem missões feitas na Estuvia. Fica registrado como declarado por você, com as referências que escrever (não envie arquivos).` } });
+    }
+  }
   ensureJourney(jr);
   const iso = now.toISOString();
   const marcadas = [];
@@ -1154,7 +1469,7 @@ export function declarePriorProgress(user, jr, etapa, { dataEntrada, confirmo } 
   if (!jr.programaId) skip.add('1.3');
   for (const st of stages) {
     for (const [campo, valor] of Object.entries(st.situacao || {})) {
-      if (situacaoRank(campo, valor) > situacaoRank(campo, jr.situacao[campo])) { jr.situacao[campo] = valor; recordSituacao(jr, campo, valor, 'progresso-anterior', now); }
+      if (situacaoRank(campo, valor) > situacaoRank(campo, jr.situacao[campo])) { jr.situacao[campo] = valor; recordSituacao(jr, campo, valor, 'progresso-anterior', now, EVIDENCIA_SITUACAO[campo]?.valores.includes(valor) ? ref : null); }
     }
     for (const id of st.missoes) {
       if (skip.has(id)) continue;

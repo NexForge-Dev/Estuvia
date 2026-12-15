@@ -348,6 +348,8 @@ const ES = {
   'Nenhuma bolsa cobre automaticamente o seu mestrado: confira elegibilidade e prazo no edital. O Radar de Oportunidades ainda não monitora editais de bolsas.': 'Ninguna beca cubre de forma automática tu máster: consulta requisitos y plazo en la convocatoria. El Radar todavía no sigue convocatorias de becas.',
   'Bolsas de mobilidade AUIP (universidades andaluzas e iberoamericanas)': 'Becas de movilidad AUIP (universidades andaluzas e iberoamericanas)',
   'Aguardando edital': 'A la espera de convocatoria',
+  'Exemplo sem garantia: sem edital, prazo ou elegibilidade confirmados': 'Ejemplo sin garantía: sin convocatoria, plazo ni requisitos confirmados',
+  'Sem prazo confirmado (exemplo sem garantia)': 'Sin plazo confirmado (ejemplo sin garantía)',
   Elegibilidade: 'Requisitos',
   'Estudantes de pós-graduação de universidades associadas à AUIP; origem e destino precisam ser instituições associadas. Não é bolsa para cursar o mestrado inteiro. Na consulta de 23/11/2026, a AUIP não publicava bolsa de mestrado completo na Andaluzia.': 'Estudiantes de posgrado de universidades asociadas a la AUIP; origen y destino deben ser instituciones asociadas. No es una beca para cursar el máster completo. En la consulta del 23/11/2026, la AUIP no publicaba becas de máster completo en Andalucía.',
   Abrange: 'Incluye',

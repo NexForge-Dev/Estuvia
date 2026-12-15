@@ -254,7 +254,7 @@ async function mutate(req, res, apply, { mission = true } = {}) {
   try {
     extra = apply(draft);
   } catch (err) {
-    if (err instanceof JourneyError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof JourneyError) return res.status(err.status).json({ error: err.message, ...(err.extra || {}) });
     throw err;
   }
   applyRequirements(req.user, draft);
@@ -278,20 +278,21 @@ async function mutate(req, res, apply, { mission = true } = {}) {
 
 // Decisões externas (admissão, matrícula, visto) registradas pelo estudante.
 router.put('/:jid/situacao', (req, res) => {
-  const parsed = z.object({ campo: z.enum(Object.keys(SITUACAO)), valor: z.string().max(30) }).strict().safeParse(req.body);
+  const parsed = z.object({ campo: z.enum(Object.keys(SITUACAO)), valor: z.string().max(30), confirmo: z.boolean().optional(), evidencia: z.string().max(200).optional() }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Situação inválida.' });
   return mutate(req, res, (jr) => {
-    setSituacao(jr, parsed.data.campo, parsed.data.valor);
-    audit.log({ action: 'journey.situacao', userId: req.user.id, journeyId: req.params.jid, campo: parsed.data.campo, valor: parsed.data.valor, origem: 'declarado' }).catch(() => {});
+    // Admissão, matrícula paga e visto aprovado: confirmação reforçada e referência escrita, exigidas aqui na API.
+    setSituacao(jr, parsed.data.campo, parsed.data.valor, new Date(), { confirmo: parsed.data.confirmo, evidencia: parsed.data.evidencia });
+    audit.log({ action: 'journey.situacao', userId: req.user.id, journeyId: req.params.jid, campo: parsed.data.campo, valor: parsed.data.valor, origem: 'declarado', comReferencia: Boolean(parsed.data.evidencia) }).catch(() => {});
   }, { mission: false });
 });
 
 // Estudante que já avançou fora da Estuvia: registra as etapas anteriores (com confirmação explícita).
 router.post('/:jid/prior-progress', (req, res) => {
-  const parsed = z.object({ etapa: z.enum(PRIOR_STAGES.map((s) => s.id)), dataEntrada: date.optional(), confirmo: z.literal(true) }).strict().safeParse(req.body);
+  const parsed = z.object({ etapa: z.enum(PRIOR_STAGES.map((s) => s.id)), dataEntrada: date.optional(), confirmo: z.literal(true), evidencia: z.string().max(200).optional() }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Escolha a etapa e confirme que ela já foi realizada.' });
   return mutate(req, res, (jr) => {
-    const declaradas = declarePriorProgress(req.user, jr, parsed.data.etapa, parsed.data);
+    const declaradas = declarePriorProgress(req.user, jr, parsed.data.etapa, { ...parsed.data, exigirProva: true });
     audit.log({ action: 'journey.prior-progress', userId: req.user.id, journeyId: req.params.jid, etapa: parsed.data.etapa, missoes: declaradas.length }).catch(() => {});
     return { declaradas };
   }, { mission: false });
@@ -342,9 +343,9 @@ router.delete('/:jid/contacts/:cid', async (req, res) => {
 });
 
 router.put('/:jid/missions/:id/objectives/:objId', (req, res) => {
-  const parsed = z.object({ feito: z.boolean().optional(), valor: z.string().max(300).optional() }).strict().safeParse(req.body);
+  const parsed = z.object({ feito: z.boolean().optional(), valor: z.string().max(300).optional(), confirmo: z.boolean().optional(), evidencia: z.string().max(200).optional() }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Dados inválidos.' });
-  return mutate(req, res, (jr) => { setObjective(req.user, jr, req.params.id, String(req.params.objId), parsed.data); });
+  return mutate(req, res, (jr) => { setObjective(req.user, jr, req.params.id, String(req.params.objId), parsed.data, { exigirProva: true }); });
 });
 
 router.post('/:jid/missions/:id/complete', (req, res) => {
@@ -363,9 +364,15 @@ router.put('/:jid/missions/:id/state', (req, res) => {
     prazo: date.nullable().optional(),
     nota: z.string().max(500).optional(),
     execucao: z.enum(['nao-comecei', 'fazendo', 'ajuda']).nullable().optional(),
+    aceitarRisco: z.boolean().optional(),
+    confirmo: z.boolean().optional(),
+    evidencia: z.string().max(200).optional(),
   }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dados inválidos.' });
-  return mutate(req, res, (jr) => { setMissionFlags(req.user, jr, req.params.id, { ...parsed.data, prazo: parsed.data.prazo === null ? '' : parsed.data.prazo }); });
+  return mutate(req, res, (jr) => {
+    setMissionFlags(req.user, jr, req.params.id, { ...parsed.data, prazo: parsed.data.prazo === null ? '' : parsed.data.prazo });
+    if (parsed.data.aceitarRisco) audit.log({ action: 'journey.risco-aceito', userId: req.user.id, journeyId: req.params.jid, missao: req.params.id }).catch(() => {});
+  });
 });
 
 // Anotações da missão: caderno do estudante (lembretes, tarefas e "preciso de ajuda"). Não concluem nada.

@@ -866,13 +866,15 @@ export const APOSTILLE_GUIDE = {
   oque: 'A Apostila da Haia é um selo (certificado) que confirma a autenticidade de um documento público brasileiro para uso em outro país da Convenção, como a Espanha. Ela substitui a antiga "legalização" consular.',
   quando: 'Só quando o órgão espanhol (universidade, consulado) pedir. Nem todo documento precisa: confira a lista oficial do procedimento.',
   onde: 'Em cartórios brasileiros autorizados pelo CNJ. O documento costuma precisar estar em original ou em cópia autenticada.',
-  vincular: 'Anexe aqui o arquivo do documento apostilado (ou da apostila) com o papel "Apostila", ele fica junto do documento original.',
+  ordem: 'Apostile o ORIGINAL primeiro e só depois traduza o documento já apostilado. Pergunte ao seu consulado se a própria apostila também precisa ser traduzida.',
+  vincular: 'Na fase piloto a Estuvia não guarda arquivos: guarde o documento apostilado com você (computador ou nuvem) e marque aqui que está pronto.',
   fonte: 'O18',
 };
 export const TRANSLATION_GUIDE = {
   oque: 'A tradução converte o documento para o espanhol. A tradução "comum" é feita por qualquer pessoa; a juramentada (oficial) é feita por tradutor reconhecido e tem fé pública.',
   quando: 'Só quando o órgão pedir. Documentos em português muitas vezes precisam de tradução oficial para uso na Espanha, mas a regra é de cada procedimento.',
-  quem: 'Na Espanha, os "traductores jurados" nomeados pelo Ministério de Assuntos Exteriores. Alguns órgãos aceitam tradução feita por tradutor público juramentado no Brasil ou pelo consulado: confirme antes de contratar.',
-  vincular: 'Anexe a tradução com o papel "Tradução" (e o comprovante, se houver) dentro do próprio documento.',
+  quem: 'Tradutor juramentado brasileiro (da Junta Comercial) NÃO é o mesmo que tradutor-intérprete jurado nomeado pelo Ministério de Asuntos Exteriores da Espanha (MAEC). A tradução do tradutor jurado do MAEC tem caráter oficial perante os órgãos espanhóis (O24). Alguns órgãos aceitam tradução de tradutor juramentado brasileiro ou do consulado: confirme com quem vai receber antes de contratar.',
+  ordem: 'Traduza depois de apostilar o original. Pergunte ao consulado se a apostila também precisa ser traduzida.',
+  vincular: 'Na fase piloto a Estuvia não guarda arquivos: guarde a tradução com você (computador ou nuvem) e marque aqui que está pronta.',
   fonte: 'O24',
 };

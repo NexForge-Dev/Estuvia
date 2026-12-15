@@ -479,8 +479,10 @@ test('RAG: índice incremental, busca híbrida e queda para a lexical quando os 
   } finally { embedFail = false; }
 });
 
-test('RAG: fonte revisada há mais de AI_STALE_DAYS vem marcada e a resposta avisa', async () => {
+test('RAG: fonte revisada há mais de AI_STALE_DAYS vem marcada e a resposta avisa', async (t) => {
   process.env.AI_STALE_DAYS = '7';
+  // Relógio fixo: o teste não pode depender de há quantos dias cada fonte foi reconferida de verdade.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-06-01T10:00:00Z') });
   try {
     const r = await searchKnowledge('Quanto dinheiro preciso comprovar para o visto?', { k: 3, now: new Date('2027-06-01') });
     assert.ok(r.trechos.some((t) => t.desatualizado === true));
@@ -489,7 +491,7 @@ test('RAG: fonte revisada há mais de AI_STALE_DAYS vem marcada e a resposta avi
     const m = await say(s, 'Quanto dinheiro preciso comprovar por mês para o visto?');
     assert.ok(m.data.fontes.some((f) => f.desatualizado), 'a resposta citou fonte antiga');
     assert.match(m.data.texto, /Confirme na fonte oficial/, 'aviso determinístico, mesmo o modelo não tendo avisado');
-  } finally { delete process.env.AI_STALE_DAYS; }
+  } finally { delete process.env.AI_STALE_DAYS; t.mock.timers.reset(); }
 });
 
 // ---------------------------------------------------------------------------

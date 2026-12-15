@@ -63,7 +63,7 @@ export const ROUND_UNLOCK = [
 
 export const PARALLEL_TRACKS = {
   financiamento: { titulo: 'Financiamento e bolsas', motivo: 'Comprovar recursos e buscar bolsas leva tempo: começa na Rodada 1.' },
-  'visto-preparacao': { titulo: 'Preparação antecipada do visto', motivo: 'Requisitos e documentos consulares podem ser preparados antes da solicitação formal.' },
+  'visto-preparacao': { titulo: 'Pesquisa antecipada do visto', motivo: 'Pesquisar requisitos e cotar pode começar antes. Contratar o seguro e emitir antecedentes e atestado só depois da admissão.' },
   'moradia-pesquisa': { titulo: 'Pesquisa de moradia', motivo: 'Pesquisar e comparar pode começar antes do visto; a contratação fica para depois.' },
   'viagem-pesquisa': { titulo: 'Comparação de passagens', motivo: 'Comparar rotas e tarifas flexíveis antes do visto evita decisões apressadas.' },
   'obrigacoes-legais': { titulo: 'Obrigações legais após a chegada', motivo: 'Saber antes de viajar se a TIE se aplica e qual é o prazo.' },
@@ -80,8 +80,10 @@ export const trackOf = (missionId, rodada) => MISSION_TRACK[missionId] || (rodad
 export const EVIDENCE = {
   '3.6': { rotulo: 'Identificação do comprovante de envio no DUA (número, data ou nome do arquivo)', obrigatoria: true },
   '3.7': { rotulo: 'Onde o comprovante está guardado (ex.: "PDF na pasta Estuvia")', obrigatoria: false },
-  '4.3': { rotulo: 'Referência da confirmação/reserva de vaga', obrigatoria: false },
+  '4.3': { rotulo: 'Referência da matrícula ou da reserva (número da carta de pago, data)', obrigatoria: true },
+  '4.6': { rotulo: 'Referência da carta da universidade (data, quem assinou ou número)', obrigatoria: true },
   '5.7': { rotulo: 'Identificação do protocolo do pedido de visto (número ou data do atendimento)', obrigatoria: true },
+  '5.9': { rotulo: 'Referência do visto (número da etiqueta e data da notificação)', obrigatoria: true },
   '8.6': { rotulo: 'Referência do atendimento da TIE (data ou número do resguardo)', obrigatoria: false },
 };
 
@@ -94,7 +96,7 @@ export const PRIOR_STAGES = [
   { id: 'documentos-prontos', rotulo: 'Já tenho os documentos da candidatura prontos', missoes: [...R(1, [5]), ...R(2, [1, 2, 3, 4, 5, 6, 7])] },
   { id: 'candidatura-enviada', rotulo: 'Já enviei a candidatura no DUA', missoes: R(3, [1, 2, 3, 4, 5, 6, 7]), situacao: { adjudicacao: 'aguardando' } },
   { id: 'admitido', rotulo: 'Já fui admitido(a)', missoes: R(3, [9]), situacao: { adjudicacao: 'admitido' } },
-  { id: 'matriculado', rotulo: 'Já estou matriculado(a)', missoes: R(4, [1, 2, 3, 4, 5, 6, 7]), situacao: { matricula: 'matriculado' } },
+  { id: 'matriculado', rotulo: 'Já estou matriculado(a)', missoes: R(4, [1, 2, 3, 4, 9, 5, 6, 7]), situacao: { matricula: 'matriculado' } },
   { id: 'visto-aprovado', rotulo: 'Já tenho o visto aprovado', missoes: [...R(5, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), ...R(9, [1, 2, 3, 8, 9, 10])], situacao: { visto: 'aprovado' } },
   { id: 'na-espanha', rotulo: 'Já estou na Espanha', missoes: R(6, [1, 2, 3, 4, 5]), exigeDataEntrada: true },
 ];
@@ -123,6 +125,9 @@ export const RISK = {
   '5.7': { nivel: 'alto', texto: 'Vá com o dossiê completo, seguindo a lista do seu consulado: documento faltando atrasa ou prejudica o pedido.' },
   '6.2': { nivel: 'alto', texto: 'Nunca pague caução sem contrato e sem confirmar quem é o anunciante.' },
   '6.3': { nivel: 'alto', texto: 'Comprar passagem não reembolsável antes do visto aprovado é um risco financeiro.' },
+  '5.6': { nivel: 'alto', texto: 'Antecedentes e atestado têm validade curta: emitidos cedo demais, vencem antes da cita.' },
+  '4.9': { nivel: 'alto', texto: 'Sem a carta da universidade com admissão e pagamento, o consulado não aceita o pedido.' },
+  '2.5': { nivel: 'alto', texto: 'Se o mestrado exigir certificado de espanhol e o resultado do exame sair depois do fim da candidatura, a fase fica inviável.' },
   '8.3': { nivel: 'alto', texto: 'A TIE tem prazo contado a partir da entrada na Espanha: agende logo.' },
   '2.1': { nivel: 'medio', texto: 'A validade do passaporte precisa cobrir a sua estadia.' },
   '6.1': { nivel: 'medio', texto: 'Desconfie de preço muito abaixo do mercado e de quem pede pagamento antes da visita.' },

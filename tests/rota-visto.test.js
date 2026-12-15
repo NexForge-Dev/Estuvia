@@ -46,7 +46,8 @@ async function req(method, url, body) {
 let jid;
 const missao = async (id) => (await req("GET", `/journeys/${jid}/missions/${id}`)).data.mission;
 const doc = async (id) => (await req('GET', `/documents/${id}?journeyId=${jid}`)).data.documento;
-const rota = (valor) => req('PUT', `/journeys/${jid}/missions/5.10/objectives/rota`, { valor });
+// A troca de rota pede confirmação com o resumo de riscos (428); depois da entrada, também o motivo da revisão.
+const rota = (valor, extra = { confirmo: true }) => req('PUT', `/journeys/${jid}/missions/5.10/objectives/rota`, { valor, ...extra });
 const ENTRADA = '2026-09-01';
 const concluir = async (id) => {
   const m = (await req('GET', `/journeys/${jid}/missions/${id}`)).data.mission;
@@ -59,7 +60,7 @@ test('setup: estudante de 12 meses em SP, admitida', async () => {
   await req('PUT', '/me/profile', { nacionalidade: 'Brasileira', paisResidencia: 'Brasil', estado: 'SP', onboardingConcluido: true });
   jid = (await req('POST', '/journeys', { programaId: 'ugr-master-universitario-estudios-asia-oriental', anoAcademico: '2027/28', duracaoMeses: 12 })).data.journey.id;
   await req('POST', '/documents/consent', { aceito: true, versao: '2026-11-13' });
-  assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido' })).status, 200);
+  assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo: 'adjudicacao', valor: 'admitido', confirmo: true, evidencia: 'Ref. teste 123' })).status, 200);
 });
 
 test('padrão (consulado): etapas do consulado valem, as do pedido na Espanha não; atestado e visto exigidos; chegada exige visto', async () => {
@@ -110,7 +111,11 @@ test('resolução: prazo de dois meses contado do pedido', async () => {
 });
 
 test('voltar ao consulado restaura o caminho padrão', async () => {
-  assert.equal((await rota('consulado')).status, 200);
+  // Já na Espanha: trocar de caminho sem motivo é recusado com o pedido de revisão explícita.
+  const semMotivo = await rota('consulado');
+  assert.equal(semMotivo.status, 428);
+  assert.equal(semMotivo.data.confirmacao.tipo, 'evidencia');
+  assert.equal((await rota('consulado', { confirmo: true, evidencia: 'Oficina de Extranjería negou o pedido em 10/11' })).status, 200);
   assert.equal((await missao('7.10')).status, 'nao-aplicavel');
   assert.notEqual((await missao('5.7')).status, 'nao-aplicavel');
   assert.equal((await doc('atestado')).exigencia, 'requerido');

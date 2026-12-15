@@ -252,7 +252,7 @@ test('11: estudante que já está na Espanha registra o progresso anterior e che
   assert.equal((await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'na-espanha', confirmo: true })).status, 400, 'exige data de entrada');
   const future = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
   assert.equal((await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'na-espanha', dataEntrada: future, confirmo: true })).status, 400, 'data futura');
-  const r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'na-espanha', dataEntrada: today, confirmo: true });
+  const r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'na-espanha', dataEntrada: today, confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(r.status, 200);
   const j = r.data.journey;
   assert.ok(r.data.declaradas.includes('3.6'));

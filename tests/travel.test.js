@@ -145,6 +145,14 @@ test('agenda: cria só o que foi confirmado, sem duplicar; mudança de data vira
 test('comprar: exige confirmação; custo vira confirmado; status "comprada"', async () => {
   const { data } = await req('GET', '/travel');
   assert.equal((await req('POST', `/travel/quotes/${data.escolhida.id}/purchase`, { comprada: true })).status, 400);
+  // P0-3: sem visto aprovado, a compra é recusada no servidor e aponta a Missão 6.3 (risco confirmado lá).
+  const antes = await req('POST', `/travel/quotes/${data.escolhida.id}/purchase`, { comprada: true, tarifa: 'flexivel', confirmo: true });
+  assert.equal(antes.status, 409);
+  assert.equal(antes.data.missao, '6.3');
+  assert.match(antes.data.risco, /antes do visto aprovado/);
+  for (const [campo, valor] of [['adjudicacao', 'admitido'], ['visto', 'aprovado']]) {
+    assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo, valor, confirmo: true, evidencia: 'Ref. teste 123' })).status, 200);
+  }
   const r = await req('POST', `/travel/quotes/${data.escolhida.id}/purchase`, { comprada: true, tarifa: 'flexivel', confirmo: true });
   assert.equal(r.data.status, 'comprada');
   assert.equal(r.data.financeiro.status, 'confirmado');

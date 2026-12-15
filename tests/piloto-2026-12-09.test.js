@@ -259,13 +259,31 @@ test('P1-4: missões 2.1, 5.4, 5.5 e 9.8 mostram o detalhe de São Paulo com fon
   assert.match(JSON.stringify(missionById('5.4').comoExecutar), /€600\/mês em 2026, €7\.200/);
 });
 
-test('P1-2: nenhuma data de 2027/28 aparece como oficial; datas citadas levam o ciclo', async () => {
+// Atualizado em 15/12/2026: a Junta publicou o calendário oficial 2027/28 da Fase 1 (O40). O teste antigo proibia
+// qualquer data de 2027/28 como oficial; agora EXIGE as datas oficiais da Fase 1 e continua proibindo datas
+// inventadas para as Fases 2 e 3, que seguem "pendientes de publicación".
+test('P1-2: Fase 1 de 2027/28 com as datas oficiais; Fases 2 e 3 sem data oficial inventada', async () => {
   const { missionById } = await import('../server/content/rounds.js');
-  const m22 = JSON.stringify(missionById('2.2'));
-  assert.match(m22, /ciclo 2026\/27 \(NÃO são as datas de 2027\/28/);
+  const { DUA_OFFICIAL } = await import('../server/content/dua-calendar.js');
+  const { sourceById } = await import('../server/content/sources.js');
   const m32 = JSON.stringify(missionById('3.2'));
-  assert.match(m32, /Calendário 2027\/28: a confirmar/);
-  assert.match(m32, /só uma estimativa, não uma data oficial/);
+  assert.match(m32, /Calendário 2027\/28: Fase 1 oficial/);
+  for (const d of ['13 a 29 de janeiro de 2027', '15 de fevereiro de 2027', '19 a 23 de fevereiro', '12 a 16 de março', '6 a 8 de abril de 2027']) assert.ok(m32.includes(d), d);
+  assert.match(m32, /Fases 2 e 3 de 2027\/28: não publicadas/);
+  const m22 = JSON.stringify(missionById('2.2'));
+  assert.match(m22, /Fase 1, 29 de janeiro de 2027/);
+  assert.match(m22, /Fases 2 e 3 de 2027\/28: ainda não publicadas, por confirmar/);
+  // Fonte registrada com data de conferência.
+  assert.equal(sourceById('O40').revisadoEm, '2026-12-15');
+  // O calendário de conteúdo só traz a Fase 1; 2 e 3 ficam marcadas como não publicadas.
+  const cal = DUA_OFFICIAL['2027/2028'];
+  assert.deepEqual(cal.naoPublicadas, [2, 3]);
+  assert.deepEqual(cal.windows.map((w) => w.fase), [1]);
+  assert.ok(cal.events.every((e) => e.fase === 1 && e.confirmacao === 'confirmado'));
+  // Nenhuma data de setembro ou outubro de 2027 aparece como oficial no texto das missões.
   const tudo = fs.readFileSync(new URL('../server/content/rounds.js', import.meta.url), 'utf8');
-  for (const m of tudo.matchAll(/[^.]*\b\d{1,2} de janeiro[^.]*\./g)) assert.match(m[0], /2026\/27|ciclo anterior|estimativa/, m[0]);
+  for (const m of tudo.matchAll(/[^.]*\b\d{1,2} de (setembro|outubro)( de 2027)?[^.]*\./g)) {
+    if (/2026\/27|ciclo anterior|referência|estimativa|exemplo/.test(m[0])) continue;
+    assert.doesNotMatch(m[0], /Fase [23]/, m[0]);
+  }
 });

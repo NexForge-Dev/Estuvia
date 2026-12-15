@@ -5,7 +5,7 @@ export const SCHOLARSHIP_STATUS = {
   aberta: 'Edital aberto',
   futura: 'Edital futuro',
   encerrada: 'Encerrada',
-  'sem-edital': 'Aguardando edital',
+  'sem-edital': 'Exemplo sem garantia: sem edital, prazo ou elegibilidade confirmados',
 };
 
 export const SCHOLARSHIPS = [

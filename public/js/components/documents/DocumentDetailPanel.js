@@ -216,7 +216,8 @@ export async function openDocumentPanel(docId, opts = {}) {
     const guide = (g) => (g ? h('div', { class: 'dp-guide' },
       h('p', {}, g.oque), h('p', {}, h('strong', {}, 'Quando: '), g.quando),
       g.onde ? h('p', {}, h('strong', {}, 'Onde: '), g.onde) : null, g.quem ? h('p', {}, h('strong', {}, 'Quem faz: '), g.quem) : null,
-      h('p', {}, h('strong', {}, 'Como vincular: '), g.vincular),
+      g.ordem ? h('p', {}, h('strong', {}, 'Ordem: '), g.ordem) : null,
+      h('p', {}, h('strong', {}, 'O arquivo: '), g.vincular),
       g.fonte ? h('p', { class: 'dp-source' }, icon('shield', { size: 12 }), h('a', { href: g.fonte.url, target: '_blank', rel: 'noopener noreferrer' }, `${g.fonte.orgao} - ${g.fonte.titulo}`)) : null) : null);
     const block = (title, x, field) => (x.regra === 'nao'
       ? h('div', { class: 'dp-about-row' }, h('h4', {}, title), h('p', {}, 'Não se aplica a este documento.'))

@@ -121,7 +121,8 @@ function applyOp(user, jr, input) {
     case 'desmarcar-objetivo': return setObjective(user, jr, id, input.objetivoId, { feito: false });
     case 'concluir':
       // "Terminei": marca os objetivos manuais que o estudante declarou e conclui (o motor recusa se faltar algo automático).
-      if (input.marcarPendentes) for (const o of def.objetivos.filter((x) => (x.tipo || 'check') === 'check')) setObjective(user, jr, id, o.id, { feito: true });
+      // Passos de compromisso (gate) e confirmações por lista (3.10) não são marcados em lote: cada um tem trava e prazo próprios.
+      if (input.marcarPendentes) for (const o of def.objetivos.filter((x) => (x.tipo || 'check') === 'check' && !x.gate && !x.opcional && id !== '3.10')) setObjective(user, jr, id, o.id, { feito: true });
       return completeMission(user, jr, id, true, input.evidencia);
     case 'aguardando': return setMissionFlags(user, jr, id, { aguardando: true });
     case 'parar-aguardar': return setMissionFlags(user, jr, id, { aguardando: false });

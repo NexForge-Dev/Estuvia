@@ -78,7 +78,7 @@ test('próxima missão segue a rodada atual: jornada sem mestrado + "já fui adm
   const { c } = await account('Davi Rocha', 'davi@exemplo.com');
   await c('PUT', '/me/profile', PROFILE);
   const jid = (await c('POST', '/journeys', { universidadeId: 'ugr', anoAcademico: '2027/28' })).data.journey.id;
-  assert.equal((await c('POST', `/journeys/${jid}/prior-progress`, { etapa: 'admitido', confirmo: true })).status, 200);
+  assert.equal((await c('POST', `/journeys/${jid}/prior-progress`, { etapa: 'admitido', confirmo: true, evidencia: 'Ref. teste 123' })).status, 200);
   const j = (await c('GET', '/journeys')).data.journeys[0];
   assert.equal(j.rodadaAtual.numero, 1, 'falta definir o mestrado');
   assert.equal(j.proximaMissao.rodada, 1, `próxima missão na rodada atual, não ${j.proximaMissao.label}`);

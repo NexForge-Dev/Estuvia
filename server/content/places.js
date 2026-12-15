@@ -5,7 +5,9 @@
 
 const MAEC = 'https://www.exteriores.gob.es';
 const VISTO_ESTUDOS = '/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=250&scs=Visados+Nacionales+-+Visado+de+estudios';
-const VERIFICADO_EM = '2026-10-24';
+// Demarcações reconferidas em 15/12/2026 nas páginas oficiais de cada repartição (P1-1 do piloto). A lista de documentos
+// do visto de estudos é a mesma nas 5 páginas (fonte O41).
+const VERIFICADO_EM = '2026-12-15';
 
 export const UF_NOMES = {
   AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo',
@@ -41,7 +43,7 @@ export const CONSULATES = [
   office({
     id: 'salvador', nome: 'Consulado Geral da Espanha em Salvador da Bahia', cidade: 'Salvador', uf: 'BA', caminho: '/Consulados/salvadordebahia',
     endereco: 'Av. Oceânica, 8, salas 102/103: Ed. Farol Praia Center, Barra, 40140-130 Salvador (BA)', telefone: '+55 71 3014-7101',
-    emailVistos: 'cog.salvador.vis@maec.es', verificadoEm: '2026-11-17', // endereço, telefone e e-mail conferidos na página oficial
+    emailVistos: 'cog.salvador.vis@maec.es', // endereço, telefone e e-mail conferidos na página oficial (17/11); demarcação em 15/12/2026
     estadosConfirmados: ['BA', 'SE', 'AL', 'PE', 'PB', 'RN', 'CE', 'PI', 'MA'],
     fonte: 'O11',
   }),
@@ -70,7 +72,10 @@ export const CONSULATES = [
     // A Embaixada não publica página de Demarcación (404 em 17/11/2026): a jurisdição sai da página das repartições
     // consulares, e os 10 estados são os que não estão nas demarcações publicadas de Salvador, São Paulo, Rio e Porto Alegre.
     demarcacaoUrl: `${MAEC}/Embajadas/brasilia/es/Embajada/Paginas/Consulados.aspx`,
+    // 15/12/2026: a página publica só um mapa (imagem), sem lista de estados em texto. A jurisdição continua
+    // inferida por exclusão: fica marcada "por confirmar" para o estudante (ver consulateResult).
     estadosConfirmados: ['DF', 'GO', 'AM', 'PA', 'MT', 'TO', 'RO', 'RR', 'AC', 'AP'],
+    jurisdicaoInferida: true,
   }),
 ];
 
@@ -112,6 +117,9 @@ export function consulateResult(uf, { pais = 'Brasil' } = {}) {
       site: c.site, vistoEstudosUrl: c.vistoEstudosUrl, contatoUrl: c.contatoUrl,
     },
     fonte: { titulo: 'Demarcação consular', orgao: c.nome, url: c.demarcacaoUrl, verificadoEm: c.verificadoEm },
+    // Brasília: estados deduzidos por exclusão (a página oficial só tem um mapa). Nunca apresentado como confirmado.
+    porConfirmar: c.jurisdicaoInferida ? `Por confirmar: a Embaixada em Brasília publica a jurisdição só como mapa. ${UF_NOMES[uf] || uf} não está em nenhuma das outras 4 demarcações publicadas, por isso indicamos Brasília. Confirme por e-mail com a seção consular antes de agendar.` : null,
+    documentos: { fonte: 'O41', verificadoEm: VERIFICADO_EM, texto: 'A lista de documentos do visto de estudos é a mesma nas páginas dos 5 consulados da Espanha no Brasil.' },
   };
 }
 

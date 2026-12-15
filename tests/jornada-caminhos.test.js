@@ -56,8 +56,11 @@ function percorrer(user, jr, { situacao = FELIZ, rota = 'consulado' } = {}) {
     let andou = false;
     for (const m of missoes(user, jr)) {
       if (!ABERTA.has(m.status)) continue;
-      for (const o of missionById(m.id).objetivos) {
-        if (o.tipo === 'auto') continue;
+      // Passo de compromisso travado (gate de admissão ou de visto): o estudante volta a ele quando a condição abrir.
+      const ctx = E.buildContext(user, structuredClone(jr));
+      for (const o of E.objectivesFor(missionById(m.id), ctx)) {
+        if (o.tipo === 'auto' || (o.gate && !E.gateOpen(o.gate, ctx, jr.missions[m.id]))) continue;
+        if (o.naoPublicada) continue;
         try {
           if (o.tipo === 'situacao') {
             if (jr.situacao[o.campo] !== situacao[o.campo]) { E.setObjective(user, jr, m.id, o.id, { valor: situacao[o.campo] }); andou = true; }
