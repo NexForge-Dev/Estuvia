@@ -182,12 +182,14 @@ test('carta de admissão para São Paulo: importe, calendário, horários, 20 ho
 test('links consulares: cada consulado com a sua página do visto de estudos e data de conferência', () => {
   for (const c of CONSULATES) {
     assert.match(c.vistoEstudosUrl, new RegExp(`^https://www\\.exteriores\\.gob\\.es${c.caminho}/`));
-    assert.match(c.vistoEstudosUrl, /scd=\d+/);
-    assert.ok(c.vistoEstudosVerificadoEm, c.id);
+    assert.equal(c.vistoEstudosVerificadoEm, '2026-12-15', c.id);
   }
-  const scd = (id) => CONSULATES.find((c) => c.id === id).vistoEstudosUrl.match(/scd=(\d+)/)[1];
-  assert.equal(scd('sao-paulo'), '263');
-  assert.notEqual(scd('sao-paulo'), scd('salvador'));
+  const scd = (id) => CONSULATES.find((c) => c.id === id).vistoEstudosUrl.match(/scd=(\d+)/)?.[1] || null;
+  assert.deepEqual(['salvador', 'sao-paulo', 'rio-de-janeiro', 'porto-alegre', 'brasilia'].map(scd), ['250', '263', '246', '227', null]);
+  // Brasília: sem página própria encontrada, o link é a lista de vistos da própria Embaixada, nunca a de outro consulado.
+  assert.match(CONSULATES.find((c) => c.id === 'brasilia').vistoEstudosUrl, /\/Embajadas\/brasilia\/.*scca=Visados$/);
+  assert.match(sourceById('O39').url, /saopaulo.*scd=263/);
+  assert.match(sourceById('O41').url, /portoalegre.*scd=227/);
 });
 
 test('DUA: regras de 2026/27 rotuladas como referência até o acordo de 2027/28; calendário da Fase 1 oficial', () => {
