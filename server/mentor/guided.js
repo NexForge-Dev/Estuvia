@@ -105,6 +105,9 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const INTENTS = [
   // Saudação
   { id: 'saudacao', test: (t) => t.length < 30 && /^(oi|ola|bom dia|boa tarde|boa noite|e ai|hey|opa|tudo bem)\b/.test(t), run: greeting },
+  // Seguro saúde do visto: a regra geral vale para todos os consulados (O44), não só para São Paulo. Antes do anúncio
+  // suspeito, que pega "e seguro" dentro de "que seguro"; texto de anúncio (aluguel, caução…) não entra aqui.
+  { id: 'seguro-saude', test: (t) => /\b(seguro (saude|medico|de saude|de doenca|para o visto)|seguro\b.{0,30}\b(visto|consulado|reembolso|carencia|copag\w*|coparticipacao)|que seguro)\b/.test(t) && !/\b(anuncio|aluguel|quarto|apartamento|caucao|piso|golpe|fraude)\b/.test(t), run: healthInsurance },
   // Anúncio colado pelo estudante: vem antes de tudo (o texto pode conter "reserva", "pague"…)
   { id: 'anuncio-suspeito', test: (t) => /suspeit|golpe|fraude|confiavel|e seguro|parece (real|verdade)|e verdade esse anuncio/.test(t), run: listingRisk },
   // Pedidos que a Estuvia ainda não executa (explicar e oferecer alternativa)
@@ -875,18 +878,35 @@ function spainRoute(u) {
     texto: `Sim: há **dois caminhos legais** para a autorização de estudos superiores. Você escolhe na **Missão 5.10** (Rodada 5)${escolhida ? `; hoje a sua jornada está no caminho **${escolhida === 'espanha' ? 'já na Espanha' : 'do consulado'}**` : ''}.
 
 **1. No consulado, antes de viajar (o padrão)**
-- Visto de estudos no consulado que atende o seu estado, pedido pelo menos 2 meses antes do início das aulas; o consulado responde em até 1 mês.
+- Visto de estudos no consulado que atende o seu estado, pedido pelo menos 2 meses antes do início das aulas. A autorização sai em até 7 dias e o visto em até 1 mês depois dela, então o total pode passar de 1 mês; o visto concedido é retirado em até 1 mês da notificação (RD 1155/2024, arts. 36 e 28.4).
 - Você viaja com o visto aprovado: é o caminho de menor risco. O atestado médico é exigido (Missões 5.1 a 5.9).
 
 **2. Já na Espanha, entrando como turista (alternativa, com riscos)**
 - Previsto no RD 1155/2024, art. 54.3 (em vigor desde 20/05/2025): quem está na Espanha em situação regular pode pedir a estância por estudos superiores na Oficina de Extranjería da província ou pela sede eletrônica (Mercurio).
 - Prazo: pelo menos 2 meses antes do fim da estadia legal. Como turista (até 90 dias), na prática **nos primeiros 30 dias depois da entrada**; a Estuvia usa 28 dias como margem (Missão 7.10).
+- Enquanto o pedido é analisado, a sua situação legal fica prorrogada até a resolução (RD 1155/2024, art. 54.3).
 - Riscos: o prazo é curto; a resposta leva até 2 meses e **sem resposta, o pedido é considerado negado**; se for negado ou o prazo passar, é preciso sair da Espanha ao fim da estadia de turista; **não viaje para fora da Espanha durante a análise** sem confirmar com a Oficina de Extranjería. Na fronteira podem pedir passagem de volta, hospedagem e dinheiro.
 - O atestado médico não é exigido (Missões 7.10 a 7.12).
 
 Os requisitos de fundo são os mesmos nos dois caminhos (admissão com matrícula paga, meios econômicos, seguro saúde e antecedentes). Nenhum dos dois garante a autorização: quem decide é o consulado ou a Extranjería.`,
     sugestoes: [missao('5.10') || rota('/jornadas/nova', 'Criar minha jornada'), missao('7.10'), msg('Quanto preciso comprovar para o visto?')],
-    fontes: [sourceById('O38'), sourceById('O6'), sourceById('O7')].map((f) => f && { titulo: f.titulo, url: f.url, orgao: f.orgao }),
+    fontes: [sourceById('O38'), sourceById('O43'), sourceById('O6'), sourceById('O7')].map((f) => f && { titulo: f.titulo, url: f.url, orgao: f.orgao }),
+  });
+}
+
+function healthInsurance(u) {
+  const missao = u.jr ? rota(`/j/${u.jr.id}/m/5.5`, 'Abrir Missão 5.5') : rota('/jornadas/nova', 'Criar minha jornada');
+  return reply(u, 'seguro-saude', {
+    texto: `**Seguro saúde para o visto: regra geral, vale para qualquer consulado** (Ministerio de Inclusión, conferido em 15/12/2026):
+- Seguradora **autorizada a operar na Espanha**.
+- Cobertura **completa**, semelhante à do Sistema Nacional de Saúde espanhol.
+- **Sem copagamento**, **sem carência** e **sem reembolso** (o seguro paga direto; apólice em que você adianta e depois pede o dinheiro de volta não serve).
+- Se a apólice tiver limite de cobertura, **no mínimo 30.000 €**.
+- Válido durante toda a estadia autorizada.
+
+Seguro-viagem comum costuma não cumprir isso. O Consulado em São Paulo pede ainda apólice sem limite de cobertura. Contrate depois da admissão (Missão 5.5).`,
+    sugestoes: [missao, msg('O que preciso preparar para o visto?')],
+    fontes: [sourceById('O44'), sourceById('O39')].map((f) => f && { titulo: f.titulo, url: f.url, orgao: f.orgao }),
   });
 }
 

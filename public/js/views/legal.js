@@ -24,7 +24,7 @@ export function privacyView() {
     [
       ['1. Quem é o controlador',
         'Controlador: [PREENCHER: razão social], CNPJ [PREENCHER: CNPJ], com sede em [PREENCHER: endereço completo].',
-        'Encarregado pelo tratamento de dados (DPO): [PREENCHER: nome] — e-mail [PREENCHER: e-mail de privacidade].'],
+        'Encarregado pelo tratamento de dados (DPO): [PREENCHER: nome], e-mail [PREENCHER: e-mail de privacidade].'],
       ['2. Dados que coletamos',
         ['Conta: nome ou apelido, e-mail e senha (guardada apenas como hash scrypt).',
           'Jornada: mestrados escolhidos, respostas de requisitos, progresso das missões, prazos, anotações, agenda.',

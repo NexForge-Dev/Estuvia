@@ -76,12 +76,16 @@ export function applicationProcess(program, { calendario = { windows: [], events
   // já encerrado nunca aparece como se fosse o vigente.
   const ciclo2 = normCiclo(cicloJornada) || (cycleStarted(proc.ciclo, now) ? planningCycle(now) : null);
   const referencia = Boolean(ciclo2 && ciclo2 !== proc.ciclo);
+  // O40 (15/12/2026): o calendário da Fase 1 de 2027/28 já é oficial; os acordos (regras) de 2027/28 ainda não.
+  const curto = (c) => String(c || '').replace('/20', '/');
+  const cal2728 = ciclo2 === '2027/2028' ? ' O calendário da Fase 1 de 2027/28 já é oficial: candidaturas de 13 a 29 de janeiro de 2027 e listas em 19 de fevereiro, 12 de março e 6 de abril de 2027 (O40).' : '';
+  const regras = referencia ? `As regras abaixo (400 € a cuenta na Fase 1, até 6 opções, documentos) são do acordo de ${curto(proc.ciclo)} e valem como referência até sair o acordo de ${curto(ciclo2)}: não são as regras finais de ${curto(ciclo2)}.` : '';
   if (referencia && cycleStarted(proc.ciclo, now)) {
-    const t = `As regras e datas abaixo são do curso ${proc.ciclo}, que já começou: servem só de referência. Para o curso ${ciclo2}, confira os acordos do DUA no BOJA assim que forem publicados (normalmente a Fase 1 sai em dezembro do ano anterior). Datas já passadas não valem para a sua candidatura.`;
+    const t = `${regras}${cal2728} As datas de ${curto(proc.ciclo)} já passaram e não valem para a sua candidatura. Confira os acordos de ${ciclo2} no BOJA assim que forem publicados.`;
     pendencias.push({ id: 'ciclo', texto: t });
     alertas.ciclo = t;
   } else if (referencia) {
-    const t = `Você planeja o curso ${ciclo2}, mas os acordos do DUA publicados até agora são do curso ${proc.ciclo}. As regras abaixo são a referência mais recente: confira os acordos de ${ciclo2} no BOJA assim que forem publicados (normalmente a Fase 1 sai em dezembro do ano anterior).`;
+    const t = `Você planeja o curso ${ciclo2}, mas os acordos do DUA publicados até agora são do curso ${proc.ciclo}. As regras abaixo (400 € a cuenta na Fase 1, até 6 opções, documentos) são do acordo de ${curto(proc.ciclo)} e valem como referência até sair o acordo de ${curto(ciclo2)}: não são as regras finais de ${curto(ciclo2)}.${cal2728} Confira os acordos de ${ciclo2} no BOJA assim que forem publicados.`;
     pendencias.push({ id: 'ciclo', texto: t });
     alertas.ciclo = t;
   }

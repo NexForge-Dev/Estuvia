@@ -308,8 +308,8 @@ T('complementar-consulado', 'visto', 'Documentação complementar solicitada pel
   oque: 'Qualquer documento extra que o consulado pedir durante a análise.', para: 'Responder a pedidos do consulado.' });
 
 // ===== 7. Saúde e seguro médico =====
-T('seguro', 'saude', 'Certificado do seguro médico válido na Espanha', { icone: 'shield', validade: 'data', missoes: ['5.5'], apostila: 'nao', fontes: ['O6'],
-  oque: 'O certificado do seguro saúde que cobre você durante toda a estadia na Espanha.', para: 'Exigido para o visto. Regra oficial: seguro de doença contratado com uma seguradora autorizada a operar na Espanha, com prestações semelhantes às da carteira comum básica do Sistema Nacional de Saúde (Ministerio de Inclusión), válido por toda a estadia prevista (lista do consulado). Seguro-viagem comum costuma não atender: confira antes de pagar.',
+T('seguro', 'saude', 'Certificado do seguro médico válido na Espanha', { icone: 'shield', validade: 'data', missoes: ['5.5'], apostila: 'nao', fontes: ['O44', 'O6'],
+  oque: 'O certificado do seguro saúde que cobre você durante toda a estadia na Espanha.', para: 'Exigido para o visto, em qualquer consulado. Regra oficial (Ministerio de Inclusión, O44): seguradora autorizada a operar na Espanha (inscrita na Direção-Geral de Seguros espanhola), cobertura completa semelhante à do Sistema Nacional de Saúde, sem copagamento, sem carência e sem reembolso (o seguro paga direto, você não adianta o dinheiro), com limite mínimo de 30.000 € se a apólice tiver limite, válido por toda a estadia prevista (lista do consulado). Seguro-viagem comum e apólices por reembolso não atendem: confira antes de pagar.',
   onde: 'Com a seguradora. Confira com o consulado as coberturas exigidas.' });
 T('apolice-seguro', 'saude', 'Apólice completa do seguro', { icone: 'file', missoes: ['5.5'], apostila: 'nao',
   oque: 'O contrato completo do seguro.', para: 'Alguns consulados pedem a apólice além do certificado.', onde: 'Com a seguradora.' });

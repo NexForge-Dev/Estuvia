@@ -62,6 +62,9 @@ export const SOURCES = [
     // 2 meses), TIE em 1 mês, prorrogação (2 meses antes / 3 depois) e regra "custo dos estudos não conta" conferidos.
     // 15/12/2026: reconferido para os prazos calculados (5.7 a 5.9, silêncio negativo, 1 mês para a TIE) e o pedido
     // já na Espanha (2 meses antes do início dos estudos salvo causa justificada; resolução em 2 meses).
+    // 15/12/2026 (correções de conteúdo do piloto): esta página (atualização de novembro de 2025) ainda diz "deberá ser
+    // recogido en el plazo de dos meses" e "plazo máximo para notificar la resolución es de un mes". O regulamento em vigor
+    // diz 1 mês para retirar (art. 28.4) e 7 dias + 1 mês para decidir (art. 36.3 e 36.4): a plataforma segue o BOE (O43).
     revisadoEm: '2026-12-15',
     tipo: 'oficial',
   },
@@ -192,9 +195,10 @@ export const SOURCES = [
   // já na Espanha, em situação regular (ex.: turista), pelo menos 2 meses antes do fim da estadia legal. Em vigor desde 20/05/2025.
   { id: 'O38', orgao: 'Boletín Oficial del Estado', titulo: 'Real Decreto 1155/2024 (Reglamento de Extranjería), art. 54.3: pedido da estância por estudos já na Espanha', url: 'https://www.boe.es/buscar/act.php?id=BOE-A-2024-24099', revisadoEm: '2026-12-09', tipo: 'oficial' },
   // Detalhes do Consulado em São Paulo (seguro, meios, passaporte, RG/RNE) da lista de correções do piloto, conferidos
-  // por João em 09/12/2026. A página do visto de estudos não abre para leitura automática (filtro vazio; /pt/ responde 401):
-  // o link aponta para a listagem de vistos do consulado; confirme o link direto da página do visto de estudos.
-  { id: 'O39', orgao: 'Consulado Geral da Espanha em São Paulo', titulo: 'Visto nacional de estudos: requisitos do Consulado em São Paulo', url: 'https://www.exteriores.gob.es/Consulados/saopaulo/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados', revisadoEm: '2026-12-09', tipo: 'oficial' },
+  // por João em 09/12/2026. 15/12/2026: a página própria do visto de estudos de São Paulo é scd=263 (entrega na Rua Canadá
+  // 424). Ela lista os requisitos gerais (O41) e diz "resolverá el visado ... en el plazo máximo de un mes" depois da
+  // autorização favorável; os detalhes extras (20 horas presenciais, importe, seguro desde o voo) não aparecem nela.
+  { id: 'O39', orgao: 'Consulado Geral da Espanha em São Paulo', titulo: 'Visto nacional de estudos: requisitos do Consulado em São Paulo', url: 'https://www.exteriores.gob.es/Consulados/saopaulo/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=263&scs=Visados+Nacionales+-+Visado+de+estudios', revisadoEm: '2026-12-15', tipo: 'oficial' },
   // Conferida em 15/12/2026: curso 2027/2028, Fase 1 com datas (13 a 29/01/2027; título pago até 29/01; avaliação até 15/02;
   // listas em 19/02, 12/03 e 06/04 com prazos de 19 a 23/02, 12 a 16/03 e 6 a 8/04). Fases 2 e 3: "Pendiente de publicación".
   { id: 'O40', orgao: 'Junta de Andalucía: Distrito Único Andaluz', titulo: 'Calendário de pré-inscrição em másteres, curso 2027/28 (Fase 1 publicada; Fases 2 e 3 pendentes)', url: 'https://www.juntadeandalucia.es/economiaconocimientoempresasyuniversidad/sguit/mo_calendario.php', revisadoEm: '2026-12-15', tipo: 'oficial' },
@@ -203,10 +207,22 @@ export const SOURCES = [
   // 100% do IPREM, seguro de entidade autorizada na Espanha, antecedentes acima de 180 dias, atestado médico, passaporte com
   // validade mínima de 1 ano, 2 páginas em branco e emitido há no máximo 10 anos, prova de residência na demarcação,
   // documentos estrangeiros legalizados ou apostilados e traduzidos, pedido 2 meses antes, resolução em até 1 mês, TIE em 1 mês).
-  { id: 'O41', orgao: 'Ministerio de Asuntos Exteriores: consulados da Espanha no Brasil', titulo: 'Visado nacional de estudios: lista documental (igual nos 5 consulados do Brasil)', url: 'https://www.exteriores.gob.es/Consulados/portoalegre/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=250&scs=Visados+Nacionales+-+Visado+de+estudios', revisadoEm: '2026-12-15', tipo: 'oficial' },
+  { id: 'O41', orgao: 'Ministerio de Asuntos Exteriores: consulados da Espanha no Brasil', titulo: 'Visado nacional de estudios: lista documental (igual nos 5 consulados do Brasil)', url: 'https://www.exteriores.gob.es/Consulados/portoalegre/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=227&scs=Visados+Nacionales+-+Visado+de+estudios', revisadoEm: '2026-12-15', tipo: 'oficial' },
   // Conferida em 15/12/2026: "Tarjeta de estudiantes para extranjeros inicial o renovación": formulário EX-17 + justificante da
   // taxa 790 código 012, apresentados na Oficina de Extranjeros ou na Comisaría do lugar de domicílio. Página de taxas:
   // TIE da primeira concessão de autorização de estância = 16,08 €.
+  // Conferida em 15/12/2026 no texto consolidado (última atualização publicada em 22/09/2026):
+  // art. 28.4: "Notificada la concesión del visado, la persona solicitante deberá recogerlo en el plazo máximo de un mes
+  // desde la notificación"; não recolhido, renúncia e arquivo. Art. 36.3: autorização de estância em até 7 dias desde a
+  // comunicação do consulado (silêncio desfavorável). Art. 36.4: visto emitido em até 1 mês se a autorização for favorável.
+  // Art. 52.2: tempo completo = matrícula em pelo menos 90% dos créditos. Art. 54.3: o pedido feito na Espanha prorroga a
+  // situação legal até a resolução.
+  { id: 'O43', orgao: 'Boletín Oficial del Estado', titulo: 'Real Decreto 1155/2024 (Reglamento de Extranjería): arts. 28.4 (retirar o visto em 1 mês), 36.3 e 36.4 (decisão em 7 dias + 1 mês), 52.2 (tempo completo, 90% dos créditos) e 54.3', url: 'https://www.boe.es/buscar/act.php?id=BOE-A-2024-24099', revisadoEm: '2026-12-15', tipo: 'oficial' },
+  // Conferida em 15/12/2026 (PDF "Criterios interpretativos: autorizaciones de estancia por estudios...", atualização de
+  // 07/08/2025): seguradora inscrita na DGSFP (autorizada a operar na Espanha), seguro "de tipo completo" com prestações
+  // semelhantes às do Sistema Nacional de Saúde, "exento de copagos, reembolsos y periodos de carencia"; se houver limite
+  // de cobertura, não inferior a 30.000 €; contrato vigente durante todo o período de autorização.
+  { id: 'O44', orgao: 'Ministerio de Inclusión: Secretaría de Estado de Migraciones', titulo: 'Critérios interpretativos da estância por estudos (seguro de saúde: completo, sem copagamento, sem carência, sem reembolso, mínimo de 30.000 € se houver limite)', url: 'https://inclusion.gob.es/documents/d/migraciones/criterios-interpretativos', revisadoEm: '2026-12-15', tipo: 'oficial' },
   { id: 'O42', orgao: 'Policía Nacional (Espanha)', titulo: 'TIE de estudante (EX-17) e taxa 790-012 (primeira concessão: 16,08 €)', url: 'https://sede.policia.gob.es/portalCiudadano/_es/tramites_extranjeria_tramite_tarjetaestudiantesextranjeros_inicial_renovacion.php', urlTaxas: 'https://sede.policia.gob.es/portalCiudadano/_es/tramites_extranjeria_tasas.php', revisadoEm: '2026-12-15', tipo: 'oficial' },
 ];
 

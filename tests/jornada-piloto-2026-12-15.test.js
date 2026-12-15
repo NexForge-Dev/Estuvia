@@ -72,18 +72,19 @@ test('P0-1: Fases 2 e 3 de 2027/28 continuam sem data oficial (nada inventado)',
 // P0-2: prazos do visto calculados e alerta de inviabilidade
 // ---------------------------------------------------------------------------
 
-test('P0-2: 5.7 = início das aulas menos 2 meses; 5.8 = pedido + 1 mês; 5.9 = notificação + 2 meses', () => {
+// Corrigido em 15/12/2026 (O43, BOE): 5.8 = pedido + 7 dias + 1 mês (referência); 5.9 = notificação + 1 mês (art. 28.4).
+test('P0-2: 5.7 = início das aulas menos 2 meses; 5.8 = pedido + 7 dias + 1 mês; 5.9 = notificação + 1 mês', () => {
   const { user, jr } = estudante({ inicioAulas: '2027-10-01', situacao: { adjudicacao: 'admitido' } });
   const now = at('2027-03-01');
   assert.equal(mission(user, jr, '5.7', now).prazo.data, '2027-08-01');
   assert.equal(mission(user, jr, '5.7', now).prazo.fonte, 'O6');
   jr.dados.dataPedidoVisto = '2027-06-10';
   const p58 = mission(user, jr, '5.8', now).prazo;
-  assert.equal(p58.data, '2027-07-10');
-  assert.match(p58.regra, /silêncio/);
+  assert.equal(p58.data, '2027-07-17');
+  assert.match(p58.regra, /7 dias/);
   jr.dados.dataNotificacaoVisto = '2027-07-05';
   const p59 = mission(user, jr, '5.9', now).prazo;
-  assert.equal(p59.data, '2027-09-05');
+  assert.equal(p59.data, '2027-08-05');
   assert.match(p59.regra, /renunciou/);
 });
 

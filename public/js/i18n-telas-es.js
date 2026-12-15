@@ -811,6 +811,7 @@ export const SCREEN_PATTERNS = [
   { re: /^Inglês B1 no grupo presencial; língua estrangeira B1 no híbrido\. Para quem não tem o espanhol como língua materna, a web do máster pede também espanhol (..), que não consta das fichas do DUA\. Texto oficial: “(.+)”$/, es: (m) => `Inglés B1 en el grupo presencial; lengua extranjera B1 en el híbrido. A quien no tiene el español como lengua materna, la web del máster le pide además español ${m[1]}, que no consta en las fichas del DUA. Texto oficial: «${m[2]}»` },
   { re: /^Admissão condicionada a requisito adicional \((\d+)\)$/, es: (m) => `Admisión condicionada a un requisito adicional (${m[1]})` },
   { re: /^Olá, (.+)$/, es: (m) => `Hola, ${m[1]}` },
+  { re: /^(\d+) mestrados oficiais em (\d+) universidades públicas da Andaluzia: (\d+) do catálogo do Distrito Único Andaluz \(DUA\) e (\d+) só do catálogo próprio da UGR\. Critérios de seleção, idioma e graduações aceitas vêm da ficha oficial de cada mestrado, quando já coletada\.$/, es: (m) => `${m[1]} másteres oficiales en ${m[2]} universidades públicas de Andalucía: ${m[3]} del catálogo del Distrito Único Andaluz (DUA) y ${m[4]} solo del catálogo propio de la UGR. Los criterios de selección, el idioma y las titulaciones admitidas proceden de la ficha oficial de cada máster, cuando ya se ha leído.` },
   { re: /^(\d+) de (\d+) missões feitas$/, es: (m) => `${m[1]} de ${m[2]} misiones hechas` },
   { re: /^(\d+) de (\d+) feitas$/, es: (m) => `${m[1]} de ${m[2]} hechas` },
   { re: /^(\d) · (.+)$/, es: (m) => `${m[1]} · ${word(m[2])}` },

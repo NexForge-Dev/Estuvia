@@ -42,9 +42,9 @@ export const FAQ = [
   },
   {
     q: 'Quais documentos o visto de estudos costuma pedir?',
-    a: 'Comece com pelo menos dois meses de antecedência da data de início prevista. A lista do consulado competente costuma incluir formulário, foto, passaporte, prova de residência consular, admissão/matrícula, meios econômicos, seguro e taxa/agendamento. O atestado médico é exigido em todo pedido feito pelo consulado; antecedentes criminais, quando a estadia passa de seis meses (a lista do consulado fala em mais de 180 dias). Documentos estrangeiros vão apostilados e traduzidos ao espanhol. Use a lista do seu consulado.',
+    a: 'Comece com pelo menos dois meses de antecedência da data de início prevista. A lista do consulado competente costuma incluir formulário, foto, passaporte, prova de residência consular, admissão/matrícula, meios econômicos, seguro e taxa/agendamento. O seguro, em qualquer consulado, tem de ser de seguradora autorizada a operar na Espanha, completo (semelhante ao Sistema Nacional de Saúde), sem copagamento, sem carência e sem reembolso, com mínimo de 30.000 € se tiver limite. O atestado médico é exigido em todo pedido feito pelo consulado; antecedentes criminais, quando a estadia passa de seis meses (a lista do consulado fala em mais de 180 dias). Documentos estrangeiros vão apostilados e traduzidos ao espanhol. Use a lista do seu consulado.',
     tag: 'verificado',
-    fontes: ['O6', 'O7'],
+    fontes: ['O6', 'O7', 'O44'],
     keywords: ['visto', 'consulado', 'seguro', 'antecedentes', 'atestado', 'apostila', 'tradução', 'traducao', 'meios', 'financeiro'],
   },
   {
@@ -63,9 +63,9 @@ export const FAQ = [
   },
   {
     q: 'Posso comprar a passagem antes do visto sair?',
-    a: 'Pode, mas é um risco financeiro. Considere a situação real do seu visto ou tarifas com remarcação gratuita.',
-    tag: 'pratica',
-    fontes: ['M'],
+    a: 'Pode, mas é um risco financeiro. A decisão do visto tem duas fases (autorização em até 7 dias e visto em até 1 mês depois dela), então o total pode passar de 1 mês: não compre passagem não reembolsável contando com 1 mês. Prefira comprar com o visto aprovado ou tarifas com remarcação. O visto concedido tem de ser retirado em até 1 mês da notificação.',
+    tag: 'verificado',
+    fontes: ['O43', 'M'],
     keywords: ['passagem', 'voo', 'avião', 'aviao', 'comprar', 'viagem'],
   },
   {

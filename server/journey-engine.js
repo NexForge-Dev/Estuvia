@@ -357,9 +357,9 @@ function deadlineFor(mission, ctx, mp) {
   if (p.tipo === 'relativo') {
     const b = relativeBase(p, ctx);
     if (!b) return null;
-    const date = p.meses
-      ? addCalendarMonths(b.data, p.meses)
-      : new Date(new Date(`${b.data}T12:00:00Z`).getTime() + p.dias * DAY).toISOString().slice(0, 10);
+    // meses e dias podem vir juntos (ex.: decisão do visto = 7 dias da autorização + 1 mês do consulado).
+    const porMes = p.meses ? addCalendarMonths(b.data, p.meses) : b.data;
+    const date = p.dias ? new Date(new Date(`${porMes}T12:00:00Z`).getTime() + p.dias * DAY).toISOString().slice(0, 10) : porMes;
     return { data: date, rotulo: p.rotulo, origem: b.origem, fonte: p.fonte, regra: p.regra || null };
   }
   return null;
@@ -373,6 +373,13 @@ export function journeyOfficialDeadlines(ctx) {
   let list = officialProviders.flatMap((fn) => { try { return fn(ctx.user, ctx.now) || []; } catch { return []; } }).filter((d) => d.journeyId === ctx.journey.id);
   // Sem prazos do Radar para esta jornada (programa fora do Radar, Radar sem o ano): usa o calendário oficial do conteúdo.
   if (!list.length && ctx.program) list = deadlinesFromCalendar(ctx.journey, calendarFor(ctx.journey, ctx.program), todayMadrid(ctx.now), sourceById('O40')?.url);
+  // Sem mestrado escolhido: a janela oficial da Fase 1 (O40) vale para quem pode entrar no DUA e tem de aparecer no
+  // painel, na Agenda e na prévia da 3.2 mesmo assim. Sem ano na jornada, usa o curso publicado cuja Fase 1 ainda não fechou.
+  if (!list.length && !ctx.program) {
+    const hoje = todayMadrid(ctx.now);
+    const curso = cursoOf(ctx.journey) || Object.keys(DUA_OFFICIAL).find((c) => DUA_OFFICIAL[c].windows.some((w) => w.encerramento >= hoje)) || null;
+    if (curso && DUA_OFFICIAL[curso]) list = deadlinesFromCalendar(ctx.journey, mergeOfficialCalendar(curso), hoje, sourceById('O40')?.url).map((d) => ({ ...d, semMestrado: true }));
+  }
   // Mestrado fora do DUA (procedimento próprio): o calendário do DUA não vale para ele.
   if (ctx.program && ctx.processo?.flags?.naoDua) list = [];
   return (ctx._official = list);
@@ -427,9 +434,12 @@ function validityAlerts(mission, ctx, cache) {
 }
 
 // ---------- Risco do prazo do visto × fase do DUA ----------
-// Regra oficial (O6; O41): pedir o visto com pelo menos 2 meses de antecedência do início dos estudos; o consulado
-// decide em até 1 mês; o visto é retirado em até 2 meses da notificação. Compara o limite do pedido com a data da
+// Regra oficial (O6; O41; O43): pedir o visto com pelo menos 2 meses de antecedência do início dos estudos; a autorização
+// sai em até 7 dias e o consulado emite o visto em até 1 mês depois dela (RD 1155/2024, art. 36.3 e 36.4); o visto
+// concedido é retirado em até 1 mês da notificação (art. 28.4). Compara o limite do pedido com a data da
 // 1ª lista da fase escolhida: sem admissão não há como pedir o visto.
+// Texto único dos prazos do visto pedido no consulado (O43, conferido em 15/12/2026 no BOE).
+export const VISTO_PRAZOS_TEXTO = 'Depois do pedido, a autorização de estância é resolvida em até 7 dias e, se for favorável, o consulado emite o visto em até 1 mês: no total pode passar de 1 mês, por isso não compre passagem não reembolsável contando com 1 mês. Visto concedido: retire em até 1 mês da notificação, senão entende-se que você renunciou a ele (RD 1155/2024, arts. 36 e 28.4; O43).';
 export function visaRisk(ctx) {
   const fase = Number(ctx.dados.faseDua) || null;
   if (!fase || !ctx.program || ctx.processo?.flags?.naoDua) return null;
@@ -452,7 +462,7 @@ export function visaRisk(ctx) {
   if (!primeira) return null;
   const origem = oficial ? `calendário oficial (${fmtDate(primeira)})` : `estimativa pela data do ciclo ${PRIMEIRA_LISTA_REFERENCIA.ciclo} (${fmtDate(primeira)}), porque as datas desta fase ainda não foram publicadas`;
   const datas = { inicioAulas: inicio, limitePedido: limite, primeiraLista: primeira, primeiraListaOficial: oficial };
-  const caminho = ctx.rota === 'espanha' ? 'O pedido feito já na Espanha também deve ser apresentado pelo menos 2 meses antes do início dos estudos, salvo causa justificada (O6).' : 'Depois de pedir, o consulado tem até 1 mês para decidir e você até 2 meses para retirar o visto (O6).';
+  const caminho = ctx.rota === 'espanha' ? 'O pedido feito já na Espanha também deve ser apresentado pelo menos 2 meses antes do início dos estudos, salvo causa justificada (O6).' : VISTO_PRAZOS_TEXTO;
   if (primeira > limite) {
     return { nivel: 'inviavel', fase, ...datas, texto: `Risco de inviabilidade: na Fase ${fase}, a 1ª lista sai em ${fmtDate(primeira)} (${origem}), depois do limite para pedir o visto, ${fmtDate(limite)} (2 meses antes das aulas em ${fmtDate(inicio)}). Sem admissão não há pedido de visto. ${caminho} Fale com o consulado e com a universidade antes de contar com esta fase, ou considere a Fase 1.` };
   }
@@ -1143,8 +1153,8 @@ function confirmRoute(ctx, v, { confirmo, evidencia }) {
   const prazoEsp = entrada ? addDays(entrada, 28) : null;
   const doisMeses = limite ? ` Pela regra geral, pelo menos 2 meses antes do início dos estudos: até ${fmtDate(limite)} (aulas em ${fmtDate(inicio)}).` : ' Informe o início das aulas na jornada para ver as datas calculadas.';
   const resumo = v === 'espanha'
-    ? `Pedir já na Espanha: você entra como turista e pede a autorização na Oficina de Extranjería ${localize('{deProvincia}', ctx)} ou pela sede eletrônica (Mercurio). ${prazoEsp ? `Com a entrada em ${fmtDate(entrada)}, apresente o pedido até ${fmtDate(prazoEsp)} (estimativa conservadora: 28 dias depois da entrada).` : 'Apresente o pedido nos primeiros 30 dias depois da entrada.'}${doisMeses} Se perder o prazo ou o pedido for negado, terá de sair da Espanha ao fim da estadia de turista. Sem resposta em 2 meses, o pedido é considerado negado (O6).`
-    : `Pedir no consulado: ${limite ? `peça o visto até ${fmtDate(limite)} (2 meses antes das aulas em ${fmtDate(inicio)}).` : 'peça o visto pelo menos 2 meses antes do início das aulas.'} O consulado decide em até 1 mês e você tem até 2 meses para retirar o visto. O atestado médico é exigido (O6).`;
+    ? `Pedir já na Espanha: você entra como turista e pede a autorização na Oficina de Extranjería ${localize('{deProvincia}', ctx)} ou pela sede eletrônica (Mercurio). ${prazoEsp ? `Com a entrada em ${fmtDate(entrada)}, apresente o pedido até ${fmtDate(prazoEsp)} (estimativa conservadora: 28 dias depois da entrada).` : 'Apresente o pedido nos primeiros 30 dias depois da entrada.'}${doisMeses} Se perder o prazo ou o pedido for negado, terá de sair da Espanha ao fim da estadia de turista. Sem resposta em 2 meses, o pedido é considerado negado (O6). Enquanto o pedido é analisado, a sua situação legal fica prorrogada até a resolução (RD 1155/2024, art. 54.3; O38).`
+    : `Pedir no consulado: ${limite ? `peça o visto até ${fmtDate(limite)} (2 meses antes das aulas em ${fmtDate(inicio)}).` : 'peça o visto pelo menos 2 meses antes do início das aulas.'} ${VISTO_PRAZOS_TEXTO} O atestado médico é exigido (O6).`;
   if (ctx.dados.dataEntrada) {
     const motivo = String(evidencia || '').trim().slice(0, 200);
     if (confirmo !== true || motivo.length < MIN_EVIDENCIA) {

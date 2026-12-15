@@ -4,7 +4,13 @@
 // palpite do modelo de linguagem. Estado fora da base → "não confirmado" + procedimento oficial.
 
 const MAEC = 'https://www.exteriores.gob.es';
-const VISTO_ESTUDOS = '/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=250&scs=Visados+Nacionales+-+Visado+de+estudios';
+// A página do visto de estudos depende do "scd" de CADA repartição: com o scd de outra, o site mostra o texto de outra.
+// Conferido em 15/12/2026 abrindo cada página: Porto Alegre 227 (anexos "PORTO ALEGRE (C)"), Rio 246 (anexos
+// "RÍO DE JANEIRO (C)"), Salvador 250, São Paulo 263 (entrega na Rua Canadá 424). Brasília: nenhuma página própria
+// encontrada entre os scd 200 e 300; o link vai para a lista de vistos da Embaixada (scca=Visados).
+const VISTO_ESTUDOS = (scd) => `/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=${scd}&scs=Visados+Nacionales+-+Visado+de+estudios`;
+const VISTOS_LISTA = '/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados';
+const VISTO_ESTUDOS_CONFERIDO = '2026-12-15';
 // Demarcações reconferidas em 15/12/2026 nas páginas oficiais de cada repartição (P1-1 do piloto). A lista de documentos
 // do visto de estudos é a mesma nas 5 páginas (fonte O41).
 const VERIFICADO_EM = '2026-12-15';
@@ -28,7 +34,8 @@ const office = (o) => {
   return {
     ...o,
     site,
-    vistoEstudosUrl: `${site}${VISTO_ESTUDOS}`,
+    vistoEstudosUrl: `${site}${o.scd ? VISTO_ESTUDOS(o.scd) : VISTOS_LISTA}`,
+    vistoEstudosVerificadoEm: VISTO_ESTUDOS_CONFERIDO,
     demarcacaoUrl: o.demarcacaoUrl || `${site}/es/${pagina}/Paginas/Demarcaci%C3%B3n.aspx`,
     contatoUrl: `${site}/es/${pagina}/Paginas/Horario,-localizaci%C3%B3n-y-contacto.aspx`,
     emailContato: o.emailVistos || o.emailContato,
@@ -41,26 +48,26 @@ const office = (o) => {
 
 export const CONSULATES = [
   office({
-    id: 'salvador', nome: 'Consulado Geral da Espanha em Salvador da Bahia', cidade: 'Salvador', uf: 'BA', caminho: '/Consulados/salvadordebahia',
+    id: 'salvador', nome: 'Consulado Geral da Espanha em Salvador da Bahia', cidade: 'Salvador', uf: 'BA', caminho: '/Consulados/salvadordebahia', scd: 250,
     endereco: 'Av. Oceânica, 8, salas 102/103: Ed. Farol Praia Center, Barra, 40140-130 Salvador (BA)', telefone: '+55 71 3014-7101',
     emailVistos: 'cog.salvador.vis@maec.es', // endereço, telefone e e-mail conferidos na página oficial (17/11); demarcação em 15/12/2026
     estadosConfirmados: ['BA', 'SE', 'AL', 'PE', 'PB', 'RN', 'CE', 'PI', 'MA'],
     fonte: 'O11',
   }),
   office({
-    id: 'sao-paulo', nome: 'Consulado Geral da Espanha em São Paulo', cidade: 'São Paulo', uf: 'SP', caminho: '/Consulados/saopaulo',
+    id: 'sao-paulo', nome: 'Consulado Geral da Espanha em São Paulo', cidade: 'São Paulo', uf: 'SP', caminho: '/Consulados/saopaulo', scd: 263,
     endereco: 'Av. Brasil, 948: Jardim América, 01430-000 São Paulo (SP). Entrada do público: Rua Canadá, 424', telefone: null,
     emailContato: 'cog.saopaulo@maec.es', emailContatoTipo: 'geral',
     estadosConfirmados: ['SP', 'PR', 'MS'],
   }),
   office({
-    id: 'rio-de-janeiro', nome: 'Consulado Geral da Espanha no Rio de Janeiro', cidade: 'Rio de Janeiro', uf: 'RJ', caminho: '/Consulados/riodejaneiro',
+    id: 'rio-de-janeiro', nome: 'Consulado Geral da Espanha no Rio de Janeiro', cidade: 'Rio de Janeiro', uf: 'RJ', caminho: '/Consulados/riodejaneiro', scd: 246,
     endereco: 'Rua Lauro Müller, 116, salas 1601/02/08: Torre Rio Sul, Botafogo, 22290-160 Rio de Janeiro (RJ)', telefone: '+55 21 3268-5476',
     emailVistos: 'cog.riodejaneiro.vis@maec.es',
     estadosConfirmados: ['RJ', 'MG', 'ES'],
   }),
   office({
-    id: 'porto-alegre', nome: 'Consulado Geral da Espanha em Porto Alegre', cidade: 'Porto Alegre', uf: 'RS', caminho: '/Consulados/portoalegre',
+    id: 'porto-alegre', nome: 'Consulado Geral da Espanha em Porto Alegre', cidade: 'Porto Alegre', uf: 'RS', caminho: '/Consulados/portoalegre', scd: 227,
     endereco: 'Av. Carlos Gomes, 222, conj. 301: Auxiliadora, 90480-000 Porto Alegre (RS)', telefone: '+55 51 3321-1901',
     emailContato: 'cog.portoalegre@maec.es', emailContatoTipo: 'geral',
     estadosConfirmados: ['RS', 'SC'],
