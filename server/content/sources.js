@@ -165,7 +165,7 @@ export const SOURCES = [
   { id: 'O21', orgao: 'Ministerio de Asuntos Exteriores (Espanha)', titulo: 'Portal oficial, consulados e serviços consulares', url: 'https://www.exteriores.gob.es/', revisadoEm: '2026-11-17', tipo: 'oficial' },
   { id: 'O22', orgao: 'Governo Federal (gov.br): Polícia Federal', titulo: 'Emitir certidão de antecedentes criminais', url: 'https://www.gov.br/pt-br/servicos/emitir-certidao-de-antecedentes-criminais', revisadoEm: '2026-11-17', tipo: 'oficial' },
   { id: 'O23', orgao: 'Governo Federal (gov.br): Polícia Federal', titulo: 'Obter passaporte comum para brasileiro', url: 'https://www.gov.br/pt-br/servicos/obter-passaporte-comum-para-brasileiro', revisadoEm: '2026-11-17', tipo: 'oficial' },
-  { id: 'O24', orgao: 'Ministerio de Asuntos Exteriores (Espanha)', titulo: 'Tradutores e intérpretes juramentados (traductores jurados)', url: 'https://www.exteriores.gob.es/es/ServiciosAlCiudadano/Paginas/Traductores-Interpretes-Jurados.aspx', revisadoEm: '2026-11-17', tipo: 'oficial' },
+  { id: 'O24', orgao: 'Ministerio de Asuntos Exteriores (Espanha)', titulo: 'Tradutores e intérpretes juramentados (traductores jurados)', url: 'https://www.exteriores.gob.es/es/ServiciosAlCiudadano/Paginas/Traductores-Interpretes-Jurados.aspx', revisadoEm: '2026-12-15', tipo: 'oficial' }, // 15/12/2026: tradução de tradutor jurado nomeado pelo MAEC tem "carácter oficial" perante órgãos espanhóis (Lei 2/2014, DA 16ª).
   { id: 'O25', orgao: 'Seguridad Social (Espanha)', titulo: 'Portal da Seguridad Social, número de afiliação (NUSS)', url: 'https://www.seg-social.es/', revisadoEm: '2026-11-17', tipo: 'oficial' },
   { id: 'O26', orgao: 'Receita Federal (gov.br)', titulo: 'Meu CPF', url: 'https://www.gov.br/receitafederal/pt-br/assuntos/meu-cpf', revisadoEm: '2026-11-17', tipo: 'oficial' },
   { id: 'O27', orgao: 'Ministério da Saúde (gov.br)', titulo: 'Vacinação', url: 'https://www.gov.br/saude/pt-br/vacinacao', revisadoEm: '2026-11-17', tipo: 'oficial' },
@@ -193,6 +193,19 @@ export const SOURCES = [
   // por João em 09/12/2026. A página do visto de estudos não abre para leitura automática (filtro vazio; /pt/ responde 401):
   // o link aponta para a listagem de vistos do consulado; confirme o link direto da página do visto de estudos.
   { id: 'O39', orgao: 'Consulado Geral da Espanha em São Paulo', titulo: 'Visto nacional de estudos: requisitos do Consulado em São Paulo', url: 'https://www.exteriores.gob.es/Consulados/saopaulo/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados', revisadoEm: '2026-12-09', tipo: 'oficial' },
+  // Conferida em 15/12/2026: curso 2027/2028, Fase 1 com datas (13 a 29/01/2027; título pago até 29/01; avaliação até 15/02;
+  // listas em 19/02, 12/03 e 06/04 com prazos de 19 a 23/02, 12 a 16/03 e 6 a 8/04). Fases 2 e 3: "Pendiente de publicación".
+  { id: 'O40', orgao: 'Junta de Andalucía: Distrito Único Andaluz', titulo: 'Calendário de pré-inscrição em másteres, curso 2027/28 (Fase 1 publicada; Fases 2 e 3 pendentes)', url: 'https://www.juntadeandalucia.es/economiaconocimientoempresasyuniversidad/sguit/mo_calendario.php', revisadoEm: '2026-12-15', tipo: 'oficial' },
+  // Conferida em 15/12/2026 nas páginas do visto de estudos de Salvador, São Paulo, Rio de Janeiro, Porto Alegre e da Seção
+  // Consular de Brasília: o texto da lista documental é idêntico nas cinco (prova de admissão E de pagamento da matrícula,
+  // 100% do IPREM, seguro de entidade autorizada na Espanha, antecedentes acima de 180 dias, atestado médico, passaporte com
+  // validade mínima de 1 ano, 2 páginas em branco e emitido há no máximo 10 anos, prova de residência na demarcação,
+  // documentos estrangeiros legalizados ou apostilados e traduzidos, pedido 2 meses antes, resolução em até 1 mês, TIE em 1 mês).
+  { id: 'O41', orgao: 'Ministerio de Asuntos Exteriores: consulados da Espanha no Brasil', titulo: 'Visado nacional de estudios: lista documental (igual nos 5 consulados do Brasil)', url: 'https://www.exteriores.gob.es/Consulados/portoalegre/es/ServiciosConsulares/Paginas/index.aspx?scca=Visados&scco=Brasil&scd=250&scs=Visados+Nacionales+-+Visado+de+estudios', revisadoEm: '2026-12-15', tipo: 'oficial' },
+  // Conferida em 15/12/2026: "Tarjeta de estudiantes para extranjeros inicial o renovación": formulário EX-17 + justificante da
+  // taxa 790 código 012, apresentados na Oficina de Extranjeros ou na Comisaría do lugar de domicílio. Página de taxas:
+  // TIE da primeira concessão de autorização de estância = 16,08 €.
+  { id: 'O42', orgao: 'Policía Nacional (Espanha)', titulo: 'TIE de estudante (EX-17) e taxa 790-012 (primeira concessão: 16,08 €)', url: 'https://sede.policia.gob.es/portalCiudadano/_es/tramites_extranjeria_tramite_tarjetaestudiantesextranjeros_inicial_renovacion.php', urlTaxas: 'https://sede.policia.gob.es/portalCiudadano/_es/tramites_extranjeria_tasas.php', revisadoEm: '2026-12-15', tipo: 'oficial' },
 ];
 
 export const sourceById = (id) => SOURCES.find((s) => s.id === id) || null;

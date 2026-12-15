@@ -6,8 +6,9 @@
 // Fontes conferidas em 13/11/2026 (texto publicado no BOJA, artigos citados literalmente):
 //   O1 Acuerdo de 12 de diciembre de 2025 (BOJA 245, 22/12/2025; Resolución de 15/12/2025): Fase 1, só estrangeiros.
 //   O2 Acuerdo de 20 de abril de 2026 (BOJA 84, 05/05/2026; Resolución de 28/04/2026): Fases 2 e 3.
-// Ciclo: estes acordos regem o curso 2026/27. Os do curso 2027/28 ainda não foram publicados (24/11/2026):
-// para jornadas de outro ciclo o processo é mostrado como referência, com pendência explícita.
+// Ciclo: estes acordos regem o curso 2026/27. Para 2027/28, o CALENDÁRIO da Fase 1 já foi publicado (O40, conferido em
+// 15/12/2026: content/dua-calendar.js gera os prazos); os acordos de 2027/28 e as datas das Fases 2 e 3 ainda não
+// (pendentes em 15/12/2026). As regras abaixo continuam sendo as de 2026/27, mostradas como referência.
 
 export const PROCEDURE_REVIEWED = '2026-11-13';
 

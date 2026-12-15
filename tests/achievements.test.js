@@ -91,7 +91,7 @@ test('vaga e visto registrados na situação da jornada liberam conquistas', asy
   assert.ok(r.data.novas[0].em);
 
   for (const [campo, valor] of [['adjudicacao', 'admitido'], ['matricula', 'vaga-confirmada'], ['visto', 'aprovado']]) {
-    assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo, valor })).status, 200);
+    assert.equal((await req('PUT', `/journeys/${jid}/situacao`, { campo, valor, confirmo: true, evidencia: 'Ref. teste 123' })).status, 200);
   }
   r = await req('GET', '/achievements');
   ['candidatura-enviada', 'admitido', 'vaga-garantida', 'visto-aprovado'].forEach((id) => assert.ok(won(r.data).has(id), id));

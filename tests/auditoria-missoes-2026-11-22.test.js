@@ -38,7 +38,10 @@ test('ficha sem exigência confirmada: a 2.5 pode sair do caminho depois de fala
   assert.equal(s.status, 'atencao');
   assert.equal(s.dispensavel, true);
   assert.equal(atende(s), false, 'sem certificado declarado, nada a marcar sozinho');
-  engine.setMissionFlags(u, j, '2.5', { naoAplicavel: true });
+  // P0-6: dispensar exige confirmação e a referência de quem confirmou (sem arquivo).
+  assert.throws(() => engine.setMissionFlags(u, j, '2.5', { naoAplicavel: true }), (e) => e.status === 428 && e.extra.confirmacao.tipo === 'evidencia');
+  engine.setMissionFlags(u, j, '2.5', { naoAplicavel: true, confirmo: true, evidencia: 'E-mail da coordenação, 10/12/2026' });
+  assert.equal(j.missions['2.5'].dispensaRef, 'E-mail da coordenação, 10/12/2026');
   const after = state(u, j);
   assert.equal(after.status, 'nao-aplicavel', 'deixa de travar a Rodada 3');
   assert.match(after.motivoNaoAplicavel, /coordenação/);

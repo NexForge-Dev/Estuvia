@@ -12,6 +12,14 @@ import { computeTravel, ensureTravel, agendaSuggestions, agendaChanges } from '.
 import { BR_AIRPORTS, ROUTE_BY_IATA, ROUTE_IDS } from '../content/travel.js';
 import { pricesForUser } from '../flight-prices.js';
 import { todayFor } from '../agenda-engine.js';
+import { buildContext, gateOpen, GATES } from '../journey-engine.js';
+import { missionById } from '../content/rounds.js';
+
+// Comprar a passagem é um passo de compromisso (Missão 6.3): só depois do visto aprovado (no pedido feito na Espanha,
+// depois da admissão e da matrícula), ou com o risco confirmado na missão. Basta uma jornada liberada.
+const podeComprar = (user) => (user.journeys || []).some((jr) => {
+  try { return gateOpen('visto', buildContext(user, structuredClone(jr)), jr.missions?.['6.3']); } catch { return false; }
+});
 
 // Data de ida planejada: de hoje até 3 anos à frente (antes aceitava 2020 e 2099).
 function badDeparture(user, d) {
@@ -152,6 +160,9 @@ router.post('/quotes/:id/purchase', (req, res) => {
   const parsed = z.object({ comprada: z.boolean(), tarifa: z.enum(['flexivel', 'nao-reembolsavel', 'desconhecida']).optional(), confirmo: z.literal(true) }).strict().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Confirme a compra.' });
   if (!(req.user.travel?.opcoes || []).some((o) => o.id === req.params.id)) return res.status(404).json({ error: 'Cotação não encontrada.' });
+  if (parsed.data.comprada && !podeComprar(req.user)) {
+    return res.status(409).json({ error: `${GATES.visto.texto} Para registrar a compra mesmo assim, abra a Missão 6.3 e confirme o risco em "Quero adiantar mesmo assim".`, missao: '6.3', risco: missionById('6.3')?.riscoAntecipar || null });
+  }
   return save(req, res, (u) => {
     u.travel.opcoes.forEach((o) => { if (o.id !== req.params.id) { o.escolhida = false; o.comprada = false; } });
     const o = u.travel.opcoes.find((x) => x.id === req.params.id);

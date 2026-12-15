@@ -11,6 +11,7 @@ import { bootstrap, ensureSources, duaSheetUrl } from './pipeline.js';
 import { MANUAL_DUA_LINKS } from '../content/program-channels.js';
 import { variantFichas } from '../content/variant-fichas.js';
 import { languageRequirements } from './connectors/dua-program.js';
+import { mergeOfficialCalendar, deadlinesFromCalendar } from '../content/dua-calendar.js';
 
 // Idiomas exigidos recalculados a partir dos requisitos da ficha guardada: correções do interpretador valem
 // na hora, sem esperar a próxima coleta (o texto oficial é a fonte; idiomasExigidos guardado é só cache).
@@ -747,30 +748,25 @@ function journeyLanguageRequirement(p) {
 
 export const radarPrograms = () => data().programs.filter((p) => !p.ausenteNoCatalogo).map((p) => programForJourney(p.id));
 
-/** Calendário oficial confirmado do procedimento do programa no ano acadêmico da jornada (processo de candidatura). */
+/** Calendário oficial confirmado do procedimento do programa no ano acadêmico da jornada (processo de candidatura).
+ * Fases já conferidas no conteúdo (content/dua-calendar.js, com fonte e data) entram quando o Radar ainda não as tem. */
 export function processCalendar(jr, program) {
   const d = data();
   const p = d.programs.find((x) => x.id === program?.id);
   const proc = p ? UNIVERSITY_INFO[p.universidadeId]?.procedimentoId : null;
   const curso = longYear(jr?.anoAcademico);
   if (!proc || !curso) return { windows: [], events: [] };
-  return {
+  return mergeOfficialCalendar(curso, {
     windows: d.windows.filter((x) => x.procedimentoId === proc && x.anoAcademico === curso && x.confirmacao === 'confirmado'),
     events: d.events.filter((x) => x.procedimentoId === proc && x.anoAcademico === curso && x.confirmacao === 'confirmado'),
-  };
-}
-
-// Fases cujas datas valem para a jornada: a declarada na Missão 3.2; sem declaração, as três.
-// (A exceção de quem ainda cursa a graduação, requisitos 4 e 5 do art. 2 de O2, é só para universidade espanhola/PARS.)
-function journeyPhases(jr) {
-  if (jr.dados?.faseDua) return { fases: [Number(jr.dados.faseDua)], declarada: true };
-  return { fases: [1, 2, 3], declarada: false };
+  });
 }
 
 /**
  * Prazos oficiais confirmados das jornadas do estudante ligadas a programas do Radar, por fase.
  * Sem fase declarada, só entram datas futuras: um prazo vencido de uma fase que o estudante não escolheu
- * não pode aparecer como "prazo vencido" da missão.
+ * não pode aparecer como "prazo vencido" da missão. A conversão calendário → prazos é a mesma do motor
+ * da jornada (content/dua-calendar.js): uma confirmação por lista, para a 3.10 e para a 4.2.
  */
 export function officialDeadlines(user, now = Date.now()) {
   const d = data();
@@ -779,21 +775,9 @@ export function officialDeadlines(user, now = Date.now()) {
   for (const jr of user.journeys || []) {
     const p = d.programs.find((x) => x.id === jr.programaId);
     if (!p) continue;
-    const { windows, events } = processCalendar(jr, { id: p.id });
-    if (!windows.length && !events.length) continue;
-    const { fases, declarada } = journeyPhases(jr);
-    const vale = (fase, data) => fases.includes(Number(fase)) && (declarada || data >= today);
-    const src = sourceById('dua-calendario');
-    const add = (id, titulo, data, missaoId, fase) => { if (data && vale(fase, data)) out.push({ id: `radar-${jr.id}-${id}`, titulo, data, fonteUrl: src?.url, categoria: 'academico', journeyId: jr.id, missaoId, fase: Number(fase) }); };
-    for (const w of windows) {
-      add(`${w.id}-abertura`, `Abre a candidatura DUA: Fase ${w.fase}`, w.abertura, '3.2', w.fase);
-      add(`${w.id}-fim`, `Fim da candidatura DUA: Fase ${w.fase}`, w.encerramento, '3.6', w.fase);
-    }
-    for (const e of events) {
-      if (e.tipo === 'adjudicacao' || e.tipo === 'resultas') add(e.id, `${e.rotulo}: Fase ${e.fase}`, e.inicio || e.fim, e.tipo === 'resultas' ? '3.10' : '3.9', e.fase);
-      else if (e.tipo === 'pagamento-titulo') add(e.id, `${e.rotulo}: Fase ${e.fase}`, e.fim || e.inicio, '2.2', e.fase);
-      else if (e.tipo === 'confirmacao') add(e.id, `${e.rotulo}: Fase ${e.fase}`, e.fim || e.inicio, '4.2', e.fase);
-    }
+    const cal = processCalendar(jr, { id: p.id });
+    if (!cal.windows.length && !cal.events.length) continue;
+    out.push(...deadlinesFromCalendar(jr, cal, today, sourceById('dua-calendario')?.url));
   }
   return out.sort((a, b) => a.data.localeCompare(b.data));
 }

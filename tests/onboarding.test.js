@@ -134,7 +134,7 @@ test('progresso anterior funciona em jornada sem mestrado (estudante já na Espa
   await c('PUT', '/me/profile', FULL);
   const jid = (await c('POST', '/journeys', { universidadeId: 'uca', anoAcademico: '2026/27', duracaoMeses: 12 })).data.journey.id;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
-  const r = await c('POST', `/journeys/${jid}/prior-progress`, { etapa: 'na-espanha', confirmo: true, dataEntrada: today });
+  const r = await c('POST', `/journeys/${jid}/prior-progress`, { etapa: 'na-espanha', confirmo: true, evidencia: 'Ref. teste 123', dataEntrada: today });
   assert.equal(r.status, 200);
   assert.ok(r.data.journey.progressoAnterior.missoes > 0);
   assert.equal(r.data.journey.chegada, today);

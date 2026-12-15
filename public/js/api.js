@@ -28,21 +28,42 @@ async function parse(res, url = '') {
   if (!res.ok) {
     const err = new Error(data.error || 'Não foi possível concluir. Tente novamente.');
     err.status = res.status;
+    err.confirmacao = data.confirmacao || null;
     throw err;
   }
   return data;
 }
 
+// 428: o servidor pede confirmação reforçada (risco, troca de rota) ou uma referência escrita (admissão, matrícula paga,
+// visto aprovado). Pergunta aqui, num só lugar, e reenvia com { confirmo, evidencia }. Cancelar não grava nada.
+function askConfirmation(c) {
+  if (typeof window === 'undefined') return null;
+  if (c.tipo === 'evidencia') {
+    const ref = window.prompt(`${c.texto}\n\n${c.rotulo}:`);
+    if (ref === null) return null;
+    return { confirmo: true, evidencia: ref.trim() };
+  }
+  return window.confirm(`${c.texto}\n\nConfirmar?`) ? { confirmo: true } : null;
+}
+
 async function request(method, url, body) {
   const mutation = isMutation(method, url);
   if (mutation) dropWarm();
+  const send = (b) => fetch(`/api${url}`, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' },
+    body: b === undefined ? undefined : JSON.stringify(b),
+  }).then((res) => parse(res, url));
   try {
-    return await parse(await fetch(`/api${url}`, {
-      method,
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'travessia' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }), url);
+    try {
+      return await send(body);
+    } catch (err) {
+      if (err.status !== 428 || !err.confirmacao) throw err;
+      const extra = askConfirmation(err.confirmacao);
+      if (!extra) { const e = new Error('Nada foi registrado.'); e.status = 428; e.cancelado = true; throw e; }
+      return await send({ ...(body || {}), ...extra });
+    }
   } finally {
     if (mutation) dropWarm(); // o que foi pedido durante a gravação pode ter lido o estado anterior
   }

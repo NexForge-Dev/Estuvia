@@ -76,7 +76,7 @@ export function MissionProgressCard(m, { tools, onOpen, onToggle }) {
       const feito = o.feito || m.status === 'concluida';
       return h('li', { class: feito ? 'done' : o.id === nextOpen ? 'is-next' : '' },
         // Tarefa manual: marca/desmarca aqui mesmo. Automáticas e de escolha seguem a regra do servidor.
-        onToggle && o.tipo === 'check' && m.status !== 'concluida'
+        onToggle && o.tipo === 'check' && m.status !== 'concluida' && !(o.bloqueado && !o.feito)
           ? h('button', { type: 'button', class: 'mh-goal-box is-toggle', role: 'checkbox', 'aria-checked': String(Boolean(o.feito)), 'aria-label': `${o.feito ? 'Desmarcar' : 'Marcar como feito'}: ${o.texto}`, onClick: () => onToggle(o, !o.feito) }, feito ? icon('check', { size: 12 }) : null)
           : h('span', { class: 'mh-goal-box' }, feito ? icon('check', { size: 12 }) : null),
         h('span', { class: 'mh-goal-text' }, o.texto),
@@ -293,6 +293,12 @@ export function MissionHub(m, ctx) {
   if (m.status === 'nao-aplicavel') alerts.push(h('div', { class: 'mh-alert' }, icon('minus', { size: 14 }), ' ', h('span', {}, m.motivoNaoAplicavel || 'Esta missão não se aplica ao seu caso e não conta como pendência.'),
     m.dispensavel && m.naoAplicavelMarcado ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm mh-alert-btn', onClick: () => dispensar(false) }, 'Voltar a considerar esta missão') : null));
   if (m.status === 'ignorada') alerts.push(h('p', { class: 'mh-alert' }, icon('minus', { size: 14 }), ' Você decidiu pular esta missão (é opcional).'));
+  // Passo de compromisso travado (contratar, emitir, comprar, pagar): explica a condição e oferece adiantar com o risco confirmado.
+  const travado = m.objetivos.find((o) => o.bloqueado && !o.feito);
+  if (travado && active) alerts.push(h('div', { class: 'mh-alert' }, icon('lock', { size: 14 }), ' ', h('span', {}, travado.bloqueado),
+    def.riscoAntecipar ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm mh-alert-btn', onClick: () => ctx.mutate(api.put(`${base}/state`, { aceitarRisco: true })) }, 'Quero adiantar mesmo assim') : null));
+  if (m.riscoAceito && active) alerts.push(h('div', { class: 'mh-alert' }, icon('alert', { size: 14 }), ' ', h('span', {}, `Você confirmou o risco de adiantar: ${m.riscoAceito.texto}`),
+    h('button', { type: 'button', class: 'btn btn-ghost btn-sm mh-alert-btn', onClick: () => ctx.mutate(api.put(`${base}/state`, { aceitarRisco: false })) }, 'Desfazer')));
   if (m.status === 'aguardando') alerts.push(h('p', { class: 'mh-alert' }, icon('hourglass', { size: 14 }), ` Aguardando resposta de terceiros. Quando ela chegar, registre em "${tools.find((t) => t.painel === 'guia')?.titulo || 'Passo a passo'}".`));
 
   drawGrid();

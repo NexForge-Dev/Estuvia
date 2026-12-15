@@ -101,7 +101,7 @@ export function ConsulateResult(d, opts = {}) {
   if (d.status === 'encontrado') {
     const c = d.consulado;
     return ResultCard({
-      tom: 'ok', icone: 'passport', selo: 'Consulado identificado', titulo: 'Encontramos seu consulado!', compacto: opts.compacto,
+      tom: d.porConfirmar ? 'warn' : 'ok', icone: 'passport', selo: d.porConfirmar ? 'Por confirmar' : 'Consulado identificado', titulo: d.porConfirmar ? 'Consulado provável (confirme antes de agendar)' : 'Encontramos seu consulado!', subtitulo: d.porConfirmar || undefined, compacto: opts.compacto,
       destaque: { nome: c.nome, sub: `Atende quem mora ${d.estado.em || `em ${d.estado.nome}`}.`, icone: 'pin', acao: opts.onEstado ? { rotulo: 'Não mora mais lá?', onClick: opts.onEstado } : null },
       campos: [
         { rotulo: c.emailRotulo, valor: c.email, icone: 'mail', copiar: true },

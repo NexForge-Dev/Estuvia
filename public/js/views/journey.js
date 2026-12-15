@@ -38,7 +38,7 @@ export function SituationPanel(j, { onSaved } = {}) {
           if (urgent) toast(`Ações urgentes: ${urgent.missoes.map((x) => x.label).join(', ')}. Vale replanejar a Agenda.`, 'info');
           else if (!r.events.some((e) => e.tipo === 'rodada-desbloqueada')) toast('Situação registrada.', 'ok');
           onSaved ? onSaved(r.journey) : rerender();
-        } catch (e) { toast(e.message, 'err'); }
+        } catch (e) { sel.value = j.situacao[campo]; toast(e.message, e.cancelado ? 'info' : 'err'); }
       });
       return h('label', { class: 'field' }, h('span', { class: 'field-label' }, SITU_LABEL[campo]), sel);
     })),
@@ -119,7 +119,13 @@ export async function journeyView(jid) {
     next ? h('a', { class: 'hm-next', href: `#/j/${j.id}/m/${next.id}` },
       h('small', {}, 'Seu próximo passo'), h('strong', {}, next.titulo),
       h('span', { class: 'btn btn-cta btn-lg' }, next.status === 'disponivel' ? 'Começar' : 'Continuar', icon('arrow', { size: 16 }))) : null,
-    r7 && !r7.desbloqueada && vistoOk ? h('section', { class: 'panel' }, h('h2', { class: 'panel-title' }, icon('plane', { size: 18 }), 'Já chegou à Espanha?'), ArrivalForm(j, applyResult)) : null,
+    // Alerta forte: a fase escolhida comprime ou inviabiliza o visto (datas calculadas pelo servidor).
+    j.alertaVisto ? h('p', { class: `mh-alert ${j.alertaVisto.nivel === 'inviavel' ? 'is-hot' : ''}`, role: 'alert' }, icon('alert', { size: 14 }), ' ', j.alertaVisto.texto) : null,
+    j.alertaIdioma ? h('p', { class: 'mh-alert', role: 'note' }, icon('alert', { size: 14 }), ' ', j.alertaIdioma.texto) : null,
+    // Aviso permanente enquanto o estado depende só da sua palavra (sem integração com DUA, universidade ou consulado).
+    j.declaracoes?.fatos?.length ? h('p', { class: 'mh-alert', role: 'note' }, icon('shield', { size: 14 }), ' ',
+      `Declarado por você: ${j.declaracoes.fatos.map((f) => f.rotulo).join(', ')}. A Estuvia não confere esses dados nos sistemas oficiais. Guarde os comprovantes com você.`) : null,
+        r7 && !r7.desbloqueada && vistoOk ? h('section', { class: 'panel' }, h('h2', { class: 'panel-title' }, icon('plane', { size: 18 }), 'Já chegou à Espanha?'), ArrivalForm(j, applyResult)) : null,
     h('ol', { class: 'jm-rounds', 'aria-label': 'Rodadas da jornada' }, main.map((r) => roundRow(r))),
     fin ? h('ul', { class: 'jm-rounds jm-side', 'aria-label': 'Em paralelo' }, roundRow(fin, { label: fin.sigla || 'F', sub: `Em paralelo · ${fin.concluidas} de ${fin.total}` })) : null,
     more,

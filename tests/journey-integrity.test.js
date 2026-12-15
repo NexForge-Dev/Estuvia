@@ -139,9 +139,9 @@ test('autorização: uma estudante não lê nem altera a jornada ou a Agenda da 
 });
 
 test('decisões externas: matrícula e visto não podem ser registrados antes da admissão', async () => {
-  const r1 = await ana.c('PUT', `/journeys/${jidA}/situacao`, { campo: 'visto', valor: 'aprovado' });
+  const r1 = await ana.c('PUT', `/journeys/${jidA}/situacao`, { campo: 'visto', valor: 'aprovado', confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(r1.status, 409);
-  assert.equal((await ana.c('PUT', `/journeys/${jidA}/situacao`, { campo: 'matricula', valor: 'matriculado' })).status, 409);
+  assert.equal((await ana.c('PUT', `/journeys/${jidA}/situacao`, { campo: 'matricula', valor: 'matriculado', confirmo: true, evidencia: 'Ref. teste 123' })).status, 409);
   const won = (await ana.c('GET', '/achievements')).data.conquistas.filter((a) => a.conquistada).map((a) => a.id);
   assert.ok(!won.includes('visto-aprovado') && !won.includes('matriculado'), 'nenhuma conquista oficial autodeclarada sem base');
   // Voltar ao estado inicial é sempre permitido (correção de um engano).
@@ -161,7 +161,7 @@ test('resultados adversos: não admitido, lista de espera e visto indeferido fic
   r = await c('PUT', `/journeys/${id}/situacao`, { campo: 'adjudicacao', valor: 'lista-espera' });
   assert.notEqual(find(r.data.journey, '3.10').status, 'nao-aplicavel');
   // Saiu da lista de espera e foi admitido: "Já fui admitido(a)" precisa atualizar a situação.
-  r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'admitido', confirmo: true });
+  r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'admitido', confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(r.status, 200);
   assert.equal(r.data.journey.situacao.adjudicacao, 'admitido');
   assert.equal(find(r.data.journey, '4.1').bloqueioExterno, false);
@@ -169,7 +169,7 @@ test('resultados adversos: não admitido, lista de espera e visto indeferido fic
   assert.equal(r.status, 200);
   assert.equal(find(r.data.journey, '5.9').status, 'bloqueada', 'conferir o visto não abre com indeferimento');
   // Novo pedido aprovado: "Já tenho o visto aprovado" sobe a situação.
-  r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'visto-aprovado', confirmo: true });
+  r = await c('POST', `/journeys/${id}/prior-progress`, { etapa: 'visto-aprovado', confirmo: true, evidencia: 'Ref. teste 123' });
   assert.equal(r.data.journey.situacao.visto, 'aprovado');
 });
 
@@ -225,8 +225,9 @@ test('Agenda: aprovar duas vezes não duplica; replanejar preserva o que o estud
 
 test('prazos: dias restantes por data de calendário em Madri ("hoje" é 0, ontem é -1)', () => {
   const user = { profile: PROFILE, documents: {} };
-  const jr = { id: 'jx', programaId: 'ugr-master-universitario-estudios-asia-oriental', anoAcademico: '2027/28', missions: { '3.9': { prazo: '2026-11-10' } }, dados: {} };
-  const dias = (now) => engine.computeJourney(user, jr, new Date(now)).prazos.find((p) => p.missao === '3.9').diasRestantes;
+  const jr = { id: 'jx', programaId: 'ugr-master-universitario-estudios-asia-oriental', anoAcademico: '2027/28', missions: { '4.5': { prazo: '2026-11-10' } }, dados: {} };
+  // 4.5 só tem prazo informado pelo estudante (a 3.9 passou a ter a data oficial da lista, O40).
+  const dias = (now) => engine.computeJourney(user, jr, new Date(now)).prazos.find((p) => p.missao === '4.5').diasRestantes;
   assert.equal(dias('2026-11-09T10:00:00Z'), 1, 'véspera');
   assert.equal(dias('2026-11-10T10:00:00Z'), 0, 'dia do prazo');
   assert.equal(dias('2026-11-10T23:30:00Z'), -1, 'já passou da meia-noite em Madri');
