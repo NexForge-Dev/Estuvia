@@ -60,7 +60,9 @@ export const SOURCES = [
     url: 'https://inclusion.gob.es/web/migraciones/w/estancia-por-estudios',
     // 14/11/2026: requisitos, documentos, prazos do visto (pedido 2 meses antes, resolução em 1 mês, retirada em
     // 2 meses), TIE em 1 mês, prorrogação (2 meses antes / 3 depois) e regra "custo dos estudos não conta" conferidos.
-    revisadoEm: '2026-11-14',
+    // 15/12/2026: reconferido para os prazos calculados (5.7 a 5.9, silêncio negativo, 1 mês para a TIE) e o pedido
+    // já na Espanha (2 meses antes do início dos estudos salvo causa justificada; resolução em 2 meses).
+    revisadoEm: '2026-12-15',
     tipo: 'oficial',
   },
   {
